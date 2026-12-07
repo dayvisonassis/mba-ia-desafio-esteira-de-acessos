@@ -8,13 +8,19 @@ Grafo:
     calcular_acessos --admissao--> (provisionar_email, provisionar_github, provisionar_chat,
                                     provisionar_nuvem, aprovar_sensiveis) → juncao_sistemas
                                     → concluir
-    calcular_acessos --desligamento--> concluir
+    calcular_acessos --desligamento--> (revogar_email, revogar_github, revogar_chat, revogar_nuvem)
+                                       → juncao_revogacao → concluir
 
 Política e provisionamento (F04): `calcular_acessos` aplica a política em código
 (`esteira/politica.py`); os quatro ramos `provisionar_*` rodam em paralelo, cada um garantindo os
 acessos comuns do seu sistema pelo `ClienteSistemas`, e o `JoinNode` espera os quatro. Um ramo que
 não consegue garantir um acesso devolve o que criou e o motivo, sem derrubar os irmãos; `concluir`
 junta os criados e marca o pedido como concluído ou falho.
+
+Desligamento (F06): `calcular_acessos` lê na política onde procurar a pessoa (os times e canais
+de todos os blocos) e abre quatro ramos de revogação em paralelo, unidos por outro `JoinNode`. Cada
+ramo remove os acessos da pessoa no seu sistema, só pelo e-mail dela, insistindo enquanto o sistema
+estiver fora do ar.
 
 Aprovação do gestor (F05): `aprovar_sensiveis` é um quinto ramo da mesma tupla. Sem acessos
 sensíveis, devolve na hora; com eles, pausa com `RequestInput` (só esse ramo pausa: os comuns são
@@ -37,7 +43,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 
 from google.adk import Context, Event, Workflow
@@ -51,9 +57,16 @@ from esteira.aprovacao import mensagem_de_aprovacao, payload_de_aprovacao
 from esteira.diretorio import Catalogo, ClienteDiretorio
 from esteira.leitura import PedidoLido, conferir, criar_leitor
 from esteira.modelos import Gestor
-from esteira.politica import Acesso, AcessosCalculados, Politica, Sistema
+from esteira.politica import Acesso, AcessosCalculados, Politica, Sistema, alvos_de_revogacao
 from esteira.politica import calcular_acessos as aplicar_politica
-from esteira.sistemas import ChamadaSistema, ClienteSistemas, FalhaDeSistema, Provisionamento
+from esteira.sistemas import (
+    AoChamar,
+    ChamadaSistema,
+    ClienteSistemas,
+    FalhaDeSistema,
+    Provisionamento,
+    Revogacao,
+)
 from esteira.trilha import Trilha
 
 NOME_FLUXO = "esteira"
@@ -64,6 +77,8 @@ RAMOS_DOS_SISTEMAS = (
     "provisionar_nuvem",
     "aprovar_sensiveis",
 )
+RAMOS_DE_REVOGACAO = ("revogar_email", "revogar_github", "revogar_chat", "revogar_nuvem")
+PassoDeRevogacao = Callable[[AoChamar], Awaitable[list[Revogacao]]]
 
 
 def texto_da_mensagem(entrada: Any) -> str:
@@ -148,7 +163,15 @@ def criar_fluxo(
 
     async def calcular_acessos(ctx: Context, node_input: dict[str, Any]) -> AsyncIterator[Event]:
         if node_input.get("tipo") != "admissao":
-            yield Event(output=node_input, actions=EventActions(route="desligamento"))
+            alvos = alvos_de_revogacao(politica)
+            revogacao = {"email": str(node_input["email"]), **alvos.model_dump()}
+            ctx.state["revogacao"] = revogacao
+            detalhe = {
+                "email": revogacao["email"],
+                "revogar_em": {"github": alvos.times_github, "chat": alvos.canais},
+            }
+            trilha.registrar(ctx.session.id, "acessos_calculados", detalhe)
+            yield Event(output=revogacao, actions=EventActions(route="desligamento"))
             return
         calculo = aplicar_politica(
             politica,
@@ -249,8 +272,71 @@ def criar_fluxo(
             "falha": "; ".join(falhas) or None,
         }
 
+    async def revogar(
+        ctx: Context, sistema: Sistema, passos: list[PassoDeRevogacao]
+    ) -> dict[str, Any]:
+        pedido_id = ctx.session.id
+
+        def ao_chamar(chamada: ChamadaSistema) -> None:
+            trilha.registrar(pedido_id, "chamada_sistema", chamada.model_dump(mode="json"))
+
+        revogados: list[str] = []
+        falha: str | None = None
+        for passo in passos:
+            try:
+                feitas = await passo(ao_chamar)
+            except FalhaDeSistema as erro:
+                falha = str(erro)
+                break
+            for feita in feitas:
+                if feita.efeito == "removido" and feita.acesso not in revogados:
+                    revogados.append(feita.acesso)
+        ctx.state[f"revogados_{sistema}"] = revogados
+        return {"sistema": sistema, "revogados": revogados, "falha": falha}
+
+    def uma(operacao: Callable[[AoChamar], Awaitable[Revogacao]]) -> PassoDeRevogacao:
+        async def passo(ao_chamar: AoChamar) -> list[Revogacao]:
+            return [await operacao(ao_chamar)]
+
+        return passo
+
+    async def revogar_email(ctx: Context, node_input: dict[str, Any]) -> dict[str, Any]:
+        email = str(node_input["email"])
+        return await revogar(ctx, "email", [uma(lambda ao: sistemas.revogar_email(email, ao))])
+
+    def do_time(time_: str, email: str) -> Callable[[AoChamar], Awaitable[Revogacao]]:
+        return lambda ao: sistemas.revogar_github(time_, email, ao)
+
+    def do_canal(canal: str, email: str) -> Callable[[AoChamar], Awaitable[Revogacao]]:
+        return lambda ao: sistemas.revogar_chat(canal, email, ao)
+
+    async def revogar_github(ctx: Context, node_input: dict[str, Any]) -> dict[str, Any]:
+        email = str(node_input["email"])
+        passos = [uma(do_time(str(time_), email)) for time_ in node_input["times_github"]]
+        return await revogar(ctx, "github", passos)
+
+    async def revogar_chat(ctx: Context, node_input: dict[str, Any]) -> dict[str, Any]:
+        email = str(node_input["email"])
+        passos = [uma(do_canal(str(canal), email)) for canal in node_input["canais"]]
+        return await revogar(ctx, "chat", passos)
+
+    async def revogar_nuvem(ctx: Context, node_input: dict[str, Any]) -> dict[str, Any]:
+        email = str(node_input["email"])
+        return await revogar(ctx, "nuvem", [lambda ao: sistemas.revogar_nuvem(email, ao)])
+
     async def concluir(ctx: Context, node_input: dict[str, Any]) -> dict[str, Any]:
         pedido_id = ctx.session.id
+        revogacoes = [node_input[nome] for nome in RAMOS_DE_REVOGACAO if nome in node_input]
+        if revogacoes:
+            ctx.state["acessos_revogados"] = [
+                rotulo for ramo in revogacoes for rotulo in ramo["revogados"]
+            ]
+            falhas = [str(ramo["falha"]) for ramo in revogacoes if ramo["falha"]]
+            if falhas:
+                ctx.state["situacao"] = "falhou"
+                detalhe = {"erro": FalhaDeSistema.__name__, "mensagem": "; ".join(falhas)}
+                trilha.registrar(pedido_id, "pedido_falhou", detalhe)
+                return {"situacao": "falhou"}
         ramos = [node_input[nome] for nome in RAMOS_DOS_SISTEMAS if nome in node_input]
         if ramos:
             calculo = AcessosCalculados.model_validate(ctx.state["acessos"])
@@ -279,13 +365,16 @@ def criar_fluxo(
         aprovar_sensiveis,
     )
     juncao = JoinNode(name="juncao_sistemas")
+    revogacao = (revogar_email, revogar_github, revogar_chat, revogar_nuvem)
+    juncao_revogacao = JoinNode(name="juncao_revogacao")
     return Workflow(
         name=NOME_FLUXO,
         edges=[
             ("START", receber, consultar_diretorio, leitor, conferir_pedido),
             (conferir_pedido, {"faltando": perguntar_rh, "completo": calcular_acessos}),
             (perguntar_rh, leitor),
-            (calcular_acessos, {"admissao": ramos, "desligamento": concluir}),
+            (calcular_acessos, {"admissao": ramos, "desligamento": revogacao}),
             (ramos, juncao, concluir),
+            (revogacao, juncao_revogacao, concluir),
         ],
     )

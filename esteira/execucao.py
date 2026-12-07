@@ -60,6 +60,7 @@ CRIADOS_POR_RAMO = (
     "criados_nuvem",
     "criados_sensiveis",
 )
+REVOGADOS_POR_RAMO = ("revogados_email", "revogados_github", "revogados_chat", "revogados_nuvem")
 
 
 def pendencia_aberta(sessao: Session) -> Pendencia | None:
@@ -126,6 +127,14 @@ def acessos_criados(estado: dict[str, Any], anteriores: list[str]) -> list[str]:
     return [rotulo for rotulo in ordem if rotulo in parciais]
 
 
+def acessos_revogados(estado: dict[str, Any], anteriores: list[str]) -> list[str]:
+    """Os acessos revogados pelo pedido: os do fim do fluxo ou, antes, os dos ramos concluídos."""
+    if "acessos_revogados" in estado:
+        return list(estado["acessos_revogados"])
+    parciais = [rotulo for chave in REVOGADOS_POR_RAMO for rotulo in estado.get(chave) or []]
+    return parciais or anteriores
+
+
 def projetar(registro: RegistroPedido, sessao: Session | None, *, falhou: bool) -> RegistroPedido:
     """O registro do pedido com a situação, a pendência, o pedido e os acessos da sessão."""
     estado: dict[str, Any] = dict(sessao.state) if sessao else {}
@@ -143,7 +152,7 @@ def projetar(registro: RegistroPedido, sessao: Session | None, *, falhou: bool) 
             "pendencia": pendencia.model_dump() if pendencia else None,
             "pedido": estado.get("pedido") or registro.pedido.model_dump(),
             "criados": acessos_criados(estado, registro.criados),
-            "revogados": estado.get("acessos_revogados", registro.revogados),
+            "revogados": acessos_revogados(estado, registro.revogados),
         }
     )
 
