@@ -17,6 +17,11 @@ aplicação de `criar_app` sobre uma pasta de dados temporária, com o ciclo de 
 simular o reinício da API; tudo o que ela abriu é fechado no fim do teste. O modelo é sempre um
 dublê: `abrir_api(modelo=ModeloFalso(respostas=[...]))`, e sem ele um `ModeloFalso` vazio, que
 falha se for chamado. O diretório padrão é o servidor MCP real.
+
+A partir da F04 uma admissão cria acessos de verdade nos sistemas simulados: `abrir_api` depende da
+fixture `nimbus`, que reseta os sistemas antes e depois do teste. O cliente dos sistemas padrão é o
+real, com a espera da repetição reduzida (`ClienteSistemas(..., espera_inicial=0.01,
+espera_maxima=0.05)`); `abrir_api(sistemas=...)` troca o cliente.
 """
 
 from __future__ import annotations
@@ -43,6 +48,7 @@ from pydantic import Field
 from esteira.api import criar_app
 from esteira.armazenamento import Armazenamento
 from esteira.config import Configuracao
+from esteira.sistemas import ClienteSistemas
 
 URL_SISTEMAS = os.environ.get("NIMBUS_SISTEMAS_URL", "http://127.0.0.1:8100")
 URL_DIRETORIO = os.environ.get("NIMBUS_DIRETORIO_URL", "http://127.0.0.1:8765/mcp")
@@ -154,13 +160,25 @@ class ApiDeTeste:
             self._aberta = False
 
 
+def sistemas_de_teste() -> ClienteSistemas:
+    """O cliente real dos sistemas, com a espera da repetição reduzida para a suíte."""
+    return ClienteSistemas(URL_SISTEMAS, espera_inicial=0.01, espera_maxima=0.05)
+
+
 @pytest.fixture
-def abrir_api(tmp_path: Path) -> Iterator[Callable[..., ApiDeTeste]]:
-    """Fábrica de aplicações sobre a mesma pasta de dados temporária do teste."""
+def abrir_api(tmp_path: Path, nimbus: httpx.Client) -> Iterator[Callable[..., ApiDeTeste]]:
+    """Fábrica de aplicações sobre a mesma pasta de dados temporária do teste.
+
+    Depende de `nimbus`: os sistemas simulados são resetados antes e depois do teste.
+    """
     abertas: list[ApiDeTeste] = []
 
     def abrir(
-        *, modelo: BaseLlm | None = None, diretorio: Any = None, **ajustes: Any
+        *,
+        modelo: BaseLlm | None = None,
+        diretorio: Any = None,
+        sistemas: ClienteSistemas | None = None,
+        **ajustes: Any,
     ) -> ApiDeTeste:
         campos: dict[str, Any] = {
             "chave_api": "chave-de-teste",
@@ -172,6 +190,7 @@ def abrir_api(tmp_path: Path) -> Iterator[Callable[..., ApiDeTeste]]:
             Configuracao(**{**campos, **ajustes}),
             modelo=modelo or ModeloFalso(),
             diretorio=diretorio,
+            sistemas=sistemas or sistemas_de_teste(),
         )
         abertas.append(api)
         return api

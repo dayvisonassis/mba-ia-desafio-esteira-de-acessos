@@ -57,6 +57,18 @@ def etapas(entradas: list[dict[str, Any]]) -> list[str]:
     return [entrada["etapa"] for entrada in entradas]
 
 
+def sem_chamadas(entradas: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A trilha sem as `chamada_sistema` da F04, que os testes de provisionamento conferem."""
+    return [entrada for entrada in entradas if entrada["etapa"] != "chamada_sistema"]
+
+
+def chave(entrada: dict[str, Any]) -> tuple[Any, ...]:
+    detalhe = entrada["detalhe"]
+    if entrada["etapa"] == "chamada_sistema":
+        return ("chamada_sistema", detalhe["acesso"], detalhe["operacao"], detalhe["tentativa"])
+    return (entrada["etapa"], detalhe.get("pendencia_id", detalhe.get("consulta")))
+
+
 def detalhes(entradas: list[dict[str, Any]], etapa: str) -> list[dict[str, Any]]:
     return [entrada["detalhe"] for entrada in entradas if entrada["etapa"] == etapa]
 
@@ -87,14 +99,16 @@ def test_trilha_da_carla_traz_o_pedido_estruturado_em_ordem(abrir_api: Callable[
 
     entradas = trilha(api, pedido_id)
 
-    assert etapas(entradas) == [
+    principais = sem_chamadas(entradas)
+    assert etapas(principais) == [
         "pedido_recebido",
         "diretorio_consultado",
         "diretorio_consultado",
         "pedido_estruturado",
+        "acessos_calculados",
         "pedido_concluido",
     ]
-    assert [entrada["detalhe"] for entrada in entradas] == [
+    assert [entrada["detalhe"] for entrada in principais] == [
         {"texto": TEXTO_CARLA},
         CATALOGO,
         {
@@ -108,8 +122,24 @@ def test_trilha_da_carla_traz_o_pedido_estruturado_em_ordem(abrir_api: Callable[
             "gestor": {"id": "g2", "nome": "Otávio Lins", "email": "otavio.lins@nimbus.dev"},
         },
         PEDIDO_CARLA,
+        {
+            "email": "carla.mendes@nimbus.dev",
+            "comuns": [
+                "email:carla.mendes@nimbus.dev",
+                "github:risco",
+                "chat:geral",
+                "chat:avisos",
+                "chat:risco",
+                "nuvem:leitura-basica",
+                "nuvem:risco-leitura",
+                "nuvem:deploy-homolog",
+            ],
+            "sensiveis": [],
+        },
         {"situacao": "concluido"},
     ]
+    chamadas = etapas(entradas).count("chamada_sistema")
+    assert etapas(entradas)[5 : 5 + chamadas] == ["chamada_sistema"] * chamadas
 
 
 def test_trilha_tem_horarios_iso_8601_com_fuso_em_ordem(abrir_api: Callable[..., Any]) -> None:
@@ -120,7 +150,7 @@ def test_trilha_tem_horarios_iso_8601_com_fuso_em_ordem(abrir_api: Callable[...,
 
     assert all(horario.tzinfo is not None for horario in horarios)
     assert horarios == sorted(horarios)
-    assert len(horarios) == 5
+    assert len(horarios) == 20
 
 
 def test_trilha_do_rodrigo_traz_perguntas_e_respostas_em_ordem(
@@ -132,7 +162,7 @@ def test_trilha_do_rodrigo_traz_perguntas_e_respostas_em_ordem(
 
     entradas = trilha(api, aberto["pedido_id"])
 
-    assert etapas(entradas) == [
+    assert etapas(sem_chamadas(entradas)) == [
         "pedido_recebido",
         "diretorio_consultado",
         "pergunta_rh",
@@ -141,6 +171,7 @@ def test_trilha_do_rodrigo_traz_perguntas_e_respostas_em_ordem(
         "resposta_rh",
         "diretorio_consultado",
         "pedido_estruturado",
+        "acessos_calculados",
         "pedido_concluido",
     ]
     primeira, segunda = aberto["pendencia"], juridico["pendencia"]
@@ -178,16 +209,15 @@ def test_trilha_sobrevive_ao_reinicio_sem_entradas_repetidas(
 
     assert depois_do_reinicio == antes
     assert (resposta.status_code, final[: len(antes)]) == (200, antes)
-    chaves = Counter(
-        (
-            entrada["etapa"],
-            entrada["detalhe"].get("pendencia_id", entrada["detalhe"].get("consulta")),
-        )
-        for entrada in final
-    )
-    assert [chave for chave, vezes in chaves.items() if vezes > 1] == []
+    chaves = Counter(chave(entrada) for entrada in final)
+    assert [repetida for repetida, vezes in chaves.items() if vezes > 1] == []
     assert etapas(final).count("pedido_recebido") == 1
-    assert etapas(final)[-3:] == ["diretorio_consultado", "pedido_estruturado", "pedido_concluido"]
+    assert etapas(sem_chamadas(final))[-4:] == [
+        "diretorio_consultado",
+        "pedido_estruturado",
+        "acessos_calculados",
+        "pedido_concluido",
+    ]
 
 
 def test_trilha_de_pedido_com_diretorio_fora_do_ar_termina_em_pedido_falhou(

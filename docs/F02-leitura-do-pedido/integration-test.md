@@ -84,3 +84,22 @@ O projeto não declara contador de consultas: nenhum teste de crescimento.
 | API — vermelho (E5) | mesmo comando, expectativas invertidas | 15 | 15 falharam na asserção, sem erro de fixture |
 | API — restaurado | mesmo comando | 15 | 15 passaram |
 | suíte | `uv run python scripts/run_gate.py integration` | 37 | 37 passaram (9,7 s) |
+
+### Correção (F04)
+
+A F04 troca o fim do fluxo pela política e pelo provisionamento: uma admissão concluída passa a criar
+os acessos. Dois testes foram corrigidos para o novo contrato (modo de correção do
+`integration-test-writer`):
+
+| Teste | Antes | Agora |
+|---|---|---|
+| `test_abrir_pedido_completo_responde_201_com_o_pedido_conferido` | `acessos.criados` `[]` | os 8 rótulos da Carla (`CRIADOS_CARLA`) |
+| `test_responder_com_time_valido_conclui_o_pedido_com_o_time_dados` | `acessos.criados` `[]` | os 8 rótulos do Rodrigo em `dados`/`pleno` (`CRIADOS_RODRIGO`) |
+
+`abrir_api` passou a depender da fixture `nimbus`: os sistemas são resetados antes e depois de cada
+teste da API.
+
+| Lote | Comando | Executados | Resultado |
+|---|---|---|---|
+| correção — vermelho (E5) | `test_api_leitura.py` com as expectativas invertidas | 15 | 15 falharam na própria asserção |
+| correção — restaurado | mesmo arquivo | 15 | 15 passaram |

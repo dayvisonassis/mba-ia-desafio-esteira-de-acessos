@@ -153,7 +153,10 @@ solução: nenhuma skill escreve ali, e nenhum gate o roda.
     conferir dados) e `.fechar()` (encerra como o Ctrl+C). `abrir_api(**ajustes)` aceita campos
     da `Configuracao` e pode ser chamada de novo sobre a mesma pasta para simular o reinício; tudo o
     que abriu é fechado no fim do teste. Pontos de troca (F02): `abrir_api(modelo=..., diretorio=...)`;
-    sem `modelo`, entra um `ModeloFalso` vazio, que leva o pedido a `falhou` se for chamado;
+    sem `modelo`, entra um `ModeloFalso` vazio, que leva o pedido a `falhou` se for chamado. A partir
+    da F04, `abrir_api` depende de `nimbus` (os sistemas são resetados antes e depois do teste, porque
+    uma admissão cria acessos de verdade) e aceita `sistemas=ClienteSistemas(...)`; o padrão é o
+    cliente real com a espera da repetição reduzida (`sistemas_de_teste()`: 0,01 s, teto 0,05 s);
   - `ModeloFalso` (classe do `conftest.py`, F02): dublê do Gemini. `ModeloFalso(respostas=[(trecho,
     saída)])` devolve, em JSON, a saída da última entrada cujo trecho aparece no texto enviado ao
     modelo; `.chamadas` guarda cada texto recebido. Importado por

@@ -71,3 +71,20 @@ O projeto não declara contador de consultas: nenhum teste de crescimento.
 | idem — vermelho (E5) | expectativas invertidas, menos a conferência de status do auxiliar `trilha()` | 10 | 10 falharam na própria asserção |
 | idem — restaurado | mesmo comando | 10 | 10 passaram |
 | suíte | `uv run python scripts/run_gate.py integration` | 54 | 54 passaram (15,3 s) |
+
+### Correção (F04)
+
+Uma admissão concluída passa a ter `acessos_calculados` e as `chamada_sistema` dos quatro ramos.
+Quatro testes de `test_api_trilha.py` foram corrigidos (modo de correção do `integration-test-writer`):
+
+| Teste | Agora |
+|---|---|
+| `test_trilha_da_carla_traz_o_pedido_estruturado_em_ordem` | as etapas sem as chamadas: as 5 anteriores com `acessos_calculados` (detalhe exato) antes de `pedido_concluido`; as chamadas ficam entre `acessos_calculados` e `pedido_concluido` |
+| `test_trilha_tem_horarios_iso_8601_com_fuso_em_ordem` | 20 entradas (6 etapas e 14 chamadas) |
+| `test_trilha_do_rodrigo_traz_perguntas_e_respostas_em_ordem` | as etapas sem as chamadas, com `acessos_calculados` |
+| `test_trilha_sobrevive_ao_reinicio_sem_entradas_repetidas` | a chave de repetição inclui acesso, operação e tentativa das chamadas; o fim sem as chamadas termina em `acessos_calculados`, `pedido_concluido` |
+
+| Lote | Comando | Executados | Resultado |
+|---|---|---|---|
+| correção — vermelho (E5) | `test_api_trilha.py` com as expectativas invertidas, menos o auxiliar `trilha()` | 10 | 10 falharam na própria asserção |
+| correção — restaurado | mesmo arquivo | 10 | 10 passaram |

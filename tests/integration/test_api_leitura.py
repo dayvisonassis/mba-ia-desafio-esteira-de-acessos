@@ -52,6 +52,26 @@ PERGUNTA_TIME_RODRIGO = (
     "Qual é o time de Rodrigo Salles? Times do diretório: Pagamentos, Risco, Plataforma, Dados."
 )
 NADA_NOS_SISTEMAS = {"email": False, "times_github": [], "canais": [], "papeis_nuvem": []}
+CRIADOS_CARLA = [
+    "email:carla.mendes@nimbus.dev",
+    "github:risco",
+    "chat:geral",
+    "chat:avisos",
+    "chat:risco",
+    "nuvem:leitura-basica",
+    "nuvem:risco-leitura",
+    "nuvem:deploy-homolog",
+]
+CRIADOS_RODRIGO = [
+    "email:rodrigo.salles@nimbus.dev",
+    "github:dados",
+    "chat:geral",
+    "chat:avisos",
+    "chat:dados",
+    "nuvem:leitura-basica",
+    "nuvem:dados-leitura",
+    "nuvem:deploy-homolog",
+]
 SEM_PENDENCIA = {"erro": "não existe pendência com esse id nesse pedido"}
 
 
@@ -103,7 +123,7 @@ def test_abrir_pedido_completo_responde_201_com_o_pedido_conferido(
                 "cargo": "engenheiro-de-software",
                 "nivel": "pleno",
             },
-            "acessos": {"criados": [], "revogados": []},
+            "acessos": {"criados": CRIADOS_CARLA, "revogados": []},
         },
     )
     assert api.cliente.get(f"/pedidos/{corpo['pedido_id']}").json() == corpo
@@ -173,7 +193,7 @@ def test_responder_com_time_valido_conclui_o_pedido_com_o_time_dados(
             "situacao": "concluido",
             "pendencia": None,
             "pedido": {**RODRIGO_SEM_TIME, "time": "dados"},
-            "acessos": {"criados": [], "revogados": []},
+            "acessos": {"criados": CRIADOS_RODRIGO, "revogados": []},
         },
     )
     assert api.cliente.get(f"/pedidos/{aberto['pedido_id']}").json() == resposta.json()

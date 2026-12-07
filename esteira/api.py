@@ -1,10 +1,11 @@
 """Aplicação HTTP da esteira (FastAPI), conforme o contrato da API do enunciado.
 
-`criar_app(configuracao, modelo=None, diretorio=None)` monta a aplicação. O ciclo de vida abre o
-armazenamento dos pedidos, as sessões do ADK em SQLite, a trilha (com o plugin do ADK que a
-alimenta e a chave da API como segredo a mascarar), o workflow e o `Runner`, e fecha tudo no
-encerramento. `modelo` e `diretorio` são os pontos de troca dos testes: sem eles, valem o modelo
-Gemini da configuração e o diretório pelo servidor MCP.
+`criar_app(configuracao, modelo=None, diretorio=None, sistemas=None)` monta a aplicação. O ciclo de
+vida lê a política, abre o armazenamento dos pedidos, as sessões do ADK em SQLite, a trilha (com o
+plugin do ADK que a alimenta e a chave da API como segredo a mascarar), o workflow e o `Runner`, e
+fecha tudo no encerramento. `modelo`, `diretorio` e `sistemas` são os pontos de troca dos testes:
+sem eles, valem o modelo Gemini da configuração, o diretório pelo servidor MCP e o cliente dos
+sistemas da Nimbus com a repetição padrão.
 """
 
 from __future__ import annotations
@@ -28,6 +29,8 @@ from esteira.diretorio import ClienteDiretorio, DiretorioMcp
 from esteira.execucao import NOME_APP, Esteira, PendenciaInexistente, RespostaInvalida
 from esteira.fluxo import criar_fluxo
 from esteira.modelos import EntradaTrilha, NovoPedido, PedidoResposta, RespostaPendencia
+from esteira.politica import carregar_politica
+from esteira.sistemas import ClienteSistemas
 from esteira.trilha import PluginTrilha, Trilha
 
 MENSAGEM_PEDIDO_INEXISTENTE = "pedido não encontrado"
@@ -54,11 +57,13 @@ def criar_app(
     *,
     modelo: str | BaseLlm | None = None,
     diretorio: ClienteDiretorio | None = None,
+    sistemas: ClienteSistemas | None = None,
 ) -> FastAPI:
     """Monta a aplicação da esteira sobre a configuração dada."""
 
     @asynccontextmanager
     async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
+        politica = carregar_politica()
         armazenamento = Armazenamento(configuracao.caminho_banco)
         sessoes = SqliteSessionService(str(configuracao.caminho_sessoes))
         trilha = Trilha(armazenamento, segredos=[configuracao.chave_api])
@@ -66,6 +71,8 @@ def criar_app(
             diretorio or DiretorioMcp(configuracao.url_diretorio),
             modelo or configuracao.modelo,
             trilha,
+            politica,
+            sistemas or ClienteSistemas(configuracao.url_sistemas),
         )
         aplicacao_adk = App(
             name=NOME_APP,

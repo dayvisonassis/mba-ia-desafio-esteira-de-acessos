@@ -5,7 +5,8 @@ Cada pedido é uma sessão do ADK com o mesmo id. `Esteira` abre a sessão e rod
 `adk_request_input` com o id da pendência (`responder`). Ao fim de cada execução (concluída,
 pausada ou com erro), o estado da sessão é projetado no `RegistroPedido` que as rotas devolvem;
 um pedido que termina em `falhou` ganha a etapa `pedido_falhou` na trilha, com a classe e a mensagem
-do erro que o derrubou.
+do erro que o derrubou — a menos que o próprio fluxo já a tenha registrado (falha definitiva de um
+sistema, F04).
 """
 
 from __future__ import annotations
@@ -179,7 +180,8 @@ class Esteira:
             app_name=NOME_APP, user_id=USUARIO, session_id=registro.id
         )
         projetado = projetar(registro, sessao, falhou=erro is not None)
-        if projetado.situacao == "falhou":
+        falha_registrada = sessao is not None and sessao.state.get("situacao") == "falhou"
+        if projetado.situacao == "falhou" and (erro is not None or not falha_registrada):
             self._registrar_falha(registro.id, erro)
         return self._armazenamento.atualizar_pedido(projetado)
 

@@ -1,10 +1,19 @@
 """Workflow da esteira (Google ADK 2.x).
 
-Grafo da leitura do pedido:
+Grafo:
 
     START → receber → consultar_diretorio → leitor_pedido → conferir_pedido
     conferir_pedido --faltando--> perguntar_rh → leitor_pedido   (até o pedido ficar completo)
-    conferir_pedido --completo--> concluir
+    conferir_pedido --completo--> calcular_acessos
+    calcular_acessos --admissao--> (provisionar_email, provisionar_github, provisionar_chat,
+                                    provisionar_nuvem) → juncao_sistemas → concluir
+    calcular_acessos --desligamento--> concluir
+
+Política e provisionamento (F04): `calcular_acessos` aplica a política em código
+(`esteira/politica.py`); os quatro ramos `provisionar_*` rodam em paralelo, cada um garantindo os
+acessos comuns do seu sistema pelo `ClienteSistemas`, e o `JoinNode` espera os quatro. Um ramo que
+não consegue garantir um acesso devolve o que criou e o motivo, sem derrubar os irmãos; `concluir`
+junta os criados e marca o pedido como concluído ou falho.
 
 O agente (`leitor_pedido`) só interpreta o texto. Os nós de código consultam o diretório pelo MCP,
 conferem o que o agente leu e decidem o caminho; a pausa para o RH é um `RequestInput`, retomado
@@ -12,8 +21,9 @@ quando a API devolve a resposta à mesma sessão.
 
 Trilha (F03): os nós de código registram o que só eles sabem — o catálogo lido e a conferência no
 diretório (`diretorio_consultado`), o pedido estruturado já conferido (`pedido_estruturado`) e o fim
-(`pedido_concluido`). O texto recebido, as perguntas e as respostas entram pelo `PluginTrilha`. O id
-da sessão é o id do pedido.
+(`pedido_concluido` ou `pedido_falhou`), os acessos calculados (`acessos_calculados`) e cada chamada
+aos sistemas (`chamada_sistema`). O texto recebido, as perguntas e as respostas entram pelo
+`PluginTrilha`. O id da sessão é o id do pedido.
 """
 
 from __future__ import annotations
@@ -26,14 +36,23 @@ from google.adk import Context, Event, Workflow
 from google.adk.events.event_actions import EventActions
 from google.adk.events.request_input import RequestInput
 from google.adk.models.base_llm import BaseLlm
-from google.adk.workflow import node
+from google.adk.workflow import JoinNode, node
 from google.genai import types
 
 from esteira.diretorio import Catalogo, ClienteDiretorio
 from esteira.leitura import PedidoLido, conferir, criar_leitor
+from esteira.politica import AcessosCalculados, Politica, Sistema
+from esteira.politica import calcular_acessos as aplicar_politica
+from esteira.sistemas import ChamadaSistema, ClienteSistemas, FalhaDeSistema
 from esteira.trilha import Trilha
 
 NOME_FLUXO = "esteira"
+RAMOS_DOS_SISTEMAS = (
+    "provisionar_email",
+    "provisionar_github",
+    "provisionar_chat",
+    "provisionar_nuvem",
+)
 
 
 def texto_da_mensagem(entrada: Any) -> str:
@@ -52,8 +71,14 @@ def montar_texto(original: str, conversa: list[dict[str, str]]) -> str:
     return "\n".join(linhas)
 
 
-def criar_fluxo(diretorio: ClienteDiretorio, modelo: str | BaseLlm, trilha: Trilha) -> Workflow:
-    """Monta o workflow da esteira sobre o diretório, o modelo e a trilha dados."""
+def criar_fluxo(
+    diretorio: ClienteDiretorio,
+    modelo: str | BaseLlm,
+    trilha: Trilha,
+    politica: Politica,
+    sistemas: ClienteSistemas,
+) -> Workflow:
+    """Monta o workflow sobre o diretório, o modelo, a trilha, a política e os sistemas dados."""
 
     async def receber(ctx: Context, node_input: Any) -> str:
         texto = texto_da_mensagem(node_input).strip()
@@ -110,17 +135,84 @@ def criar_fluxo(diretorio: ClienteDiretorio, modelo: str | BaseLlm, trilha: Tril
         ctx.state["conversa"] = conversa
         yield montar_texto(ctx.state["texto_original"], conversa)
 
+    async def calcular_acessos(ctx: Context, node_input: dict[str, Any]) -> AsyncIterator[Event]:
+        if node_input.get("tipo") != "admissao":
+            yield Event(output=node_input, actions=EventActions(route="desligamento"))
+            return
+        calculo = aplicar_politica(
+            politica,
+            email=str(node_input["email"]),
+            time=str(node_input["time"]),
+            nivel=str(node_input["nivel"]),
+        )
+        calculado = calculo.model_dump(mode="json")
+        ctx.state["acessos"] = calculado
+        trilha.registrar(ctx.session.id, "acessos_calculados", calculo.resumo())
+        yield Event(output=calculado, actions=EventActions(route="admissao"))
+
+    async def provisionar(ctx: Context, node_input: Any, sistema: Sistema) -> dict[str, Any]:
+        calculo = AcessosCalculados.model_validate(node_input)
+        pedido_id = ctx.session.id
+
+        def ao_chamar(chamada: ChamadaSistema) -> None:
+            trilha.registrar(pedido_id, "chamada_sistema", chamada.model_dump(mode="json"))
+
+        criados: list[str] = []
+        existentes: list[str] = []
+        for acesso in calculo.comuns_de(sistema):
+            try:
+                feito = await sistemas.garantir(acesso, calculo.email, ao_chamar)
+            except FalhaDeSistema as erro:
+                return {
+                    "sistema": sistema,
+                    "criados": criados,
+                    "existentes": existentes,
+                    "falha": str(erro),
+                }
+            (criados if feito.efeito == "criado" else existentes).append(feito.acesso)
+        return {"sistema": sistema, "criados": criados, "existentes": existentes, "falha": None}
+
+    async def provisionar_email(ctx: Context, node_input: dict[str, Any]) -> dict[str, Any]:
+        return await provisionar(ctx, node_input, "email")
+
+    async def provisionar_github(ctx: Context, node_input: dict[str, Any]) -> dict[str, Any]:
+        return await provisionar(ctx, node_input, "github")
+
+    async def provisionar_chat(ctx: Context, node_input: dict[str, Any]) -> dict[str, Any]:
+        return await provisionar(ctx, node_input, "chat")
+
+    async def provisionar_nuvem(ctx: Context, node_input: dict[str, Any]) -> dict[str, Any]:
+        return await provisionar(ctx, node_input, "nuvem")
+
     async def concluir(ctx: Context, node_input: dict[str, Any]) -> dict[str, Any]:
+        pedido_id = ctx.session.id
+        ramos = [node_input[nome] for nome in RAMOS_DOS_SISTEMAS if nome in node_input]
+        if ramos:
+            calculo = AcessosCalculados.model_validate(ctx.state["acessos"])
+            feitos = {rotulo for ramo in ramos for rotulo in ramo["criados"]}
+            ctx.state["acessos_criados"] = [
+                acesso.rotulo for acesso in calculo.comuns if acesso.rotulo in feitos
+            ]
+            falhas = [str(ramo["falha"]) for ramo in ramos if ramo["falha"]]
+            if falhas:
+                ctx.state["situacao"] = "falhou"
+                detalhe = {"erro": FalhaDeSistema.__name__, "mensagem": "; ".join(falhas)}
+                trilha.registrar(pedido_id, "pedido_falhou", detalhe)
+                return {"situacao": "falhou"}
         ctx.state["situacao"] = "concluido"
-        trilha.registrar(ctx.session.id, "pedido_concluido", {"situacao": "concluido"})
+        trilha.registrar(pedido_id, "pedido_concluido", {"situacao": "concluido"})
         return {"situacao": "concluido"}
 
     leitor = criar_leitor(modelo)
+    ramos = (provisionar_email, provisionar_github, provisionar_chat, provisionar_nuvem)
+    juncao = JoinNode(name="juncao_sistemas")
     return Workflow(
         name=NOME_FLUXO,
         edges=[
             ("START", receber, consultar_diretorio, leitor, conferir_pedido),
-            (conferir_pedido, {"faltando": perguntar_rh, "completo": concluir}),
+            (conferir_pedido, {"faltando": perguntar_rh, "completo": calcular_acessos}),
             (perguntar_rh, leitor),
+            (calcular_acessos, {"admissao": ramos, "desligamento": concluir}),
+            (ramos, juncao, concluir),
         ],
     )
