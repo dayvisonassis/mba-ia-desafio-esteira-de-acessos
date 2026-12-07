@@ -7,9 +7,9 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Estado atual
 
-- **Etapa:** Fase 3 concluída (gates). `segredos` e `adk-fixado` reprovam até a F01.
-- **Próximo passo:** F01 — `spec-writer` → `implement-feature` → `evaluator`.
-- **Atualizado em:** 2026-12-06 23:40 (-03:00).
+- **Etapa:** Fase 4 — F01 CLEAN.
+- **Próximo passo:** F02 Leitura do pedido — `spec-writer` → `implement-feature` → `evaluator`.
+- **Atualizado em:** 2026-12-06 22:55 (-03:00).
 
 ## Fase 0 — Preparação
 
@@ -56,7 +56,8 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 Divisão final do [PRD](PRD.md), seção 8 (ondas: F01 → F02 → F03 → F04 → F05, F06 → F07).
 
-- [ ] F01 Fundação: projeto, dependências fixadas, configuração, `.env.example`, API de pé
+- [x] F01 Fundação: projeto, dependências fixadas, configuração, `.env.example`, API de pé —
+      **CLEAN** (40 testes; processo real conferido: sem chave sai com 2, 404/200, reinício)
 - [ ] F02 Leitura do pedido: agente com `output_schema`, diretório pelo MCP, pendência
       `dado_faltante` e nova pergunta para dado inexistente
 - [ ] F03 Trilha de auditoria: plugin do ADK e nós de código gravando o pedido estruturado, as
