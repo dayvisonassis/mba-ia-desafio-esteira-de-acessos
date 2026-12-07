@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any, Protocol
 
 from mcp import ClientSession
-from mcp.client.streamable_http import streamablehttp_client
+from mcp.client.streamable_http import streamable_http_client
 from pydantic import BaseModel
 
 from esteira.modelos import Gestor
@@ -68,7 +68,7 @@ class DiretorioMcp:
     async def _chamar(self, ferramenta: str, argumentos: dict[str, Any]) -> dict[str, Any]:
         try:
             async with (
-                streamablehttp_client(self.url) as (leitura, escrita, _),
+                streamable_http_client(self.url) as (leitura, escrita, _),
                 ClientSession(leitura, escrita) as sessao,
             ):
                 await sessao.initialize()

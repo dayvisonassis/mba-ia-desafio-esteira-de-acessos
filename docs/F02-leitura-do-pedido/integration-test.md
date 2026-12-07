@@ -26,7 +26,8 @@ O projeto não declara contador de consultas: nenhum teste de crescimento.
   entrada hostil não se aplicam ao cliente (as ferramentas do servidor recebem texto e só leem).
 - Desvio de desempenho encontrado aqui: com `localhost`, cada consulta levava ~1,35 s no Windows
   (recusa do IPv6 antes do IPv4); com `127.0.0.1`, 0,04 s. Os padrões passaram a `127.0.0.1`.
-- Avisos: `DeprecationWarning` da biblioteca `mcp` (não do código).
+- Avisos: o `DeprecationWarning` de `streamablehttp_client` sumiu com a troca por
+  `streamable_http_client` (depois da avaliação da F02); restam só avisos do Starlette e do anyio.
 
 ### Execução
 
