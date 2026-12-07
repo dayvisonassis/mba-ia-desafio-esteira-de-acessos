@@ -7,9 +7,9 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Estado atual
 
-- **Etapa:** Fase 4 concluída — F01 a F06 CLEAN; F07 PENDING só pelo merge do PR (F07-C07).
-- **Próximo passo:** Fase 5 — conferência dos critérios de aceite, revisão por subagente Opus 5.5, correções, validação final, PR e relatório.
-- **Atualizado em:** 2026-12-07 04:05 (-03:00).
+- **Etapa:** Fase 5 — critérios conferidos (docs/VERIFICACAO.md); revisão final por subagente Opus 5.5 em andamento.
+- **Próximo passo:** corrigir o que a revisão apontar, revalidar (gates e roteiro em clone limpo), PR `desenvolvimento` → `main` e relatório final.
+- **Atualizado em:** 2026-12-07 04:07 (-03:00).
 
 ## Fase 0 — Preparação
 
@@ -79,9 +79,11 @@ Divisão final do [PRD](PRD.md), seção 8 (ondas: F01 → F02 → F03 → F04 �
 
 ## Fase 5 — Conclusão
 
-- [ ] Fluxo do avaliador, os 12 passos, num clone limpo, com o modelo de validação
-- [ ] O mesmo fluxo num clone limpo no Linux (WSL), porque o avaliador pode não usar Windows
-- [ ] Conferência de todos os critérios de aceite, item a item
+- [x] Fluxo do avaliador, os 12 passos, num clone limpo, com o modelo de validação — Windows, 75 s,
+      `gemini-3.1-flash-lite` (`scripts/validar_fluxo.py`)
+- [x] O mesmo fluxo num clone limpo no Linux (WSL), porque o avaliador pode não usar Windows — Ubuntu
+      22.04, 46 s
+- [x] Conferência de todos os critérios de aceite, item a item — [VERIFICACAO.md](VERIFICACAO.md)
 - [ ] Revisão por subagente Opus 5.5 e correção do que ele apontar
 - [ ] Push e PR `desenvolvimento` → `main` no fork
 - [ ] Relatório final
