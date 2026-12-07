@@ -9,8 +9,13 @@ Cada sistema lida de um jeito com a chamada repetida, e cada operação de cria�
 - nuvem: a cada tentativa, lê os papéis da pessoa; só escreve o papel ausente (sem chave de
   idempotência, e no modo `grava_e_falha` a atribuição já existe quando chega o `504`).
 
+As operações de revogação (desligamento, F06) seguem o mesmo jeito: e-mail `DELETE` (`404` conta
+como sucesso); GitHub e chat leem o time ou o canal e só removem se a pessoa está lá; a nuvem lê as
+atribuições da pessoa e remove cada uma pelo id. Todas operam só sobre o e-mail da pessoa.
+
 As operações repetem diante de `5xx`, tempo esgotado e conexão recusada, com espera exponencial
-(`espera_inicial`, dobrando até `espera_maxima`) e até `tentativas` vezes. Uma resposta `4xx` que a
+(`espera_inicial`, dobrando até `espera_maxima`) e até `tentativas` vezes (`tentativas_revogacao` no
+desligamento, que insiste por mais tempo). Uma resposta `4xx` que a
 operação não espera é definitiva: `FalhaDeSistema`, sem repetir. Cada chamada HTTP é relatada a
 `ao_chamar` como `ChamadaSistema`, o detalhe da etapa `chamada_sistema` da trilha.
 """
@@ -21,7 +26,7 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, TypeVar
 
 import httpx
 from pydantic import BaseModel
@@ -30,6 +35,8 @@ from esteira.politica import Acesso
 
 Resultado = Literal["criado", "ja_existia", "consultado", "falha", "removido", "nao_encontrado"]
 Efeito = Literal["criado", "ja_existia"]
+EfeitoRevogacao = Literal["removido", "nao_existia"]
+T = TypeVar("T")
 
 
 class ChamadaSistema(BaseModel):
@@ -51,6 +58,13 @@ class Provisionamento(BaseModel):
 
     acesso: str
     efeito: Efeito
+
+
+class Revogacao(BaseModel):
+    """O resultado de revogar um acesso: removido por este pedido, ou já ausente antes dele."""
+
+    acesso: str
+    efeito: EfeitoRevogacao
 
 
 class FalhaDeSistema(RuntimeError):
@@ -86,6 +100,7 @@ class ClienteSistemas:
         url: str,
         *,
         tentativas: int = 8,
+        tentativas_revogacao: int = 15,
         espera_inicial: float = 0.5,
         espera_maxima: float = 4.0,
         tempo_limite: float = 10.0,
@@ -94,6 +109,7 @@ class ClienteSistemas:
     ) -> None:
         self.url = url
         self.tentativas = tentativas
+        self.tentativas_revogacao = tentativas_revogacao
         self.espera_inicial = espera_inicial
         self.espera_maxima = espera_maxima
         self.tempo_limite = tempo_limite
@@ -236,21 +252,155 @@ class ClienteSistemas:
 
         return await self._com_repeticao(rotulo, passo)
 
+    async def revogar_email(self, email: str, ao_chamar: AoChamar) -> Revogacao:
+        """A conta de e-mail não existe ao fim (`204` remove; `404` já não existia)."""
+        rotulo = f"email:{email}"
+        aplicou = False
+
+        async def passo(cliente: httpx.AsyncClient, tentativa: int) -> Revogacao | None:
+            nonlocal aplicou
+            resposta = await self._requisitar(
+                cliente, ao_chamar, sistema="email", operacao="remover_conta", metodo="DELETE",
+                caminho=f"/email/contas/{email}", alvo=email, acesso=rotulo, tentativa=tentativa,
+                classificar=_por_status({204: "removido", 404: "nao_encontrado"}),
+            )  # fmt: skip
+            if resposta.status == 204:
+                return Revogacao(acesso=rotulo, efeito="removido")
+            if resposta.status == 404:
+                return Revogacao(acesso=rotulo, efeito="removido" if aplicou else "nao_existia")
+            aplicou = aplicou or self._pode_ter_aplicado(resposta)
+            self._exigir_repetivel(rotulo, resposta)
+            return None
+
+        return await self._com_repeticao(rotulo, passo, self.tentativas_revogacao)
+
+    async def revogar_github(self, time_: str, email: str, ao_chamar: AoChamar) -> Revogacao:
+        """A pessoa não é membro do time ao fim (lê antes de cada remoção)."""
+        rotulo = f"github:{time_}"
+        aplicou = False
+
+        async def passo(cliente: httpx.AsyncClient, tentativa: int) -> Revogacao | None:
+            nonlocal aplicou
+            leitura = await self._requisitar(
+                cliente, ao_chamar, sistema="github", operacao="listar_membros", metodo="GET",
+                caminho=f"/github/times/{time_}/membros", alvo=time_, acesso=rotulo,
+                tentativa=tentativa, classificar=_classificar_leitura,
+            )  # fmt: skip
+            if leitura.status != 200 or not isinstance(leitura.corpo, dict):
+                self._exigir_repetivel(rotulo, leitura)
+                return None
+            if email not in (leitura.corpo.get("membros") or []):
+                return Revogacao(acesso=rotulo, efeito="removido" if aplicou else "nao_existia")
+            remocao = await self._requisitar(
+                cliente, ao_chamar, sistema="github", operacao="remover_membro", metodo="DELETE",
+                caminho=f"/github/times/{time_}/membros/{email}", alvo=f"{time_}:{email}",
+                acesso=rotulo, tentativa=tentativa, classificar=_por_status({204: "removido"}),
+            )  # fmt: skip
+            if remocao.status == 204:
+                return Revogacao(acesso=rotulo, efeito="removido")
+            aplicou = aplicou or self._pode_ter_aplicado(remocao)
+            self._exigir_repetivel(rotulo, remocao)
+            return None
+
+        return await self._com_repeticao(rotulo, passo, self.tentativas_revogacao)
+
+    async def revogar_chat(self, canal: str, email: str, ao_chamar: AoChamar) -> Revogacao:
+        """A pessoa não tem registro no canal ao fim (lê antes de cada remoção)."""
+        rotulo = f"chat:{canal}"
+        aplicou = False
+
+        async def passo(cliente: httpx.AsyncClient, tentativa: int) -> Revogacao | None:
+            nonlocal aplicou
+            leitura = await self._requisitar(
+                cliente, ao_chamar, sistema="chat", operacao="listar_membros", metodo="GET",
+                caminho=f"/chat/canais/{canal}/membros", alvo=canal, acesso=rotulo,
+                tentativa=tentativa, classificar=_classificar_leitura,
+            )  # fmt: skip
+            if leitura.status != 200 or not isinstance(leitura.corpo, dict):
+                self._exigir_repetivel(rotulo, leitura)
+                return None
+            registros = leitura.corpo.get("registros") or []
+            if not any(registro.get("email") == email for registro in registros):
+                return Revogacao(acesso=rotulo, efeito="removido" if aplicou else "nao_existia")
+            remocao = await self._requisitar(
+                cliente, ao_chamar, sistema="chat", operacao="remover_membro", metodo="DELETE",
+                caminho=f"/chat/canais/{canal}/membros/{email}", alvo=f"{canal}:{email}",
+                acesso=rotulo, tentativa=tentativa, classificar=_por_status({204: "removido"}),
+            )  # fmt: skip
+            if remocao.status == 204:
+                return Revogacao(acesso=rotulo, efeito="removido")
+            aplicou = aplicou or self._pode_ter_aplicado(remocao)
+            self._exigir_repetivel(rotulo, remocao)
+            return None
+
+        return await self._com_repeticao(rotulo, passo, self.tentativas_revogacao)
+
+    async def revogar_nuvem(self, email: str, ao_chamar: AoChamar) -> list[Revogacao]:
+        """Nenhuma atribuição da pessoa na nuvem ao fim: lê as dela e remove cada uma pelo id."""
+        rotulo = f"nuvem:{email}"
+
+        async def ler(cliente: httpx.AsyncClient, tentativa: int) -> list[dict[str, Any]] | None:
+            leitura = await self._requisitar(
+                cliente, ao_chamar, sistema="nuvem", operacao="listar_atribuicoes", metodo="GET",
+                caminho="/nuvem/papeis", alvo=email, acesso=rotulo, tentativa=tentativa,
+                params={"email": email}, classificar=_classificar_leitura,
+            )  # fmt: skip
+            if leitura.status != 200 or not isinstance(leitura.corpo, dict):
+                self._exigir_repetivel(rotulo, leitura)
+                return None
+            atribuicoes = leitura.corpo.get("atribuicoes") or []
+            return [a for a in atribuicoes if a.get("email") == email and a.get("id")]
+
+        atribuicoes = await self._com_repeticao(rotulo, ler, self.tentativas_revogacao)
+        revogadas: list[Revogacao] = []
+        for atribuicao in atribuicoes:
+            revogadas.append(
+                await self._revogar_atribuicao(
+                    str(atribuicao["id"]), f"nuvem:{atribuicao.get('papel')}", ao_chamar
+                )
+            )
+        return revogadas
+
+    async def _revogar_atribuicao(
+        self, id_atribuicao: str, rotulo: str, ao_chamar: AoChamar
+    ) -> Revogacao:
+        aplicou = False
+
+        async def passo(cliente: httpx.AsyncClient, tentativa: int) -> Revogacao | None:
+            nonlocal aplicou
+            resposta = await self._requisitar(
+                cliente, ao_chamar, sistema="nuvem", operacao="remover_atribuicao",
+                metodo="DELETE", caminho=f"/nuvem/papeis/{id_atribuicao}", alvo=id_atribuicao,
+                acesso=rotulo, tentativa=tentativa,
+                classificar=_por_status({204: "removido", 404: "nao_encontrado"}),
+            )  # fmt: skip
+            if resposta.status == 204:
+                return Revogacao(acesso=rotulo, efeito="removido")
+            if resposta.status == 404:
+                return Revogacao(acesso=rotulo, efeito="removido" if aplicou else "nao_existia")
+            aplicou = aplicou or self._pode_ter_aplicado(resposta)
+            self._exigir_repetivel(rotulo, resposta)
+            return None
+
+        return await self._com_repeticao(rotulo, passo, self.tentativas_revogacao)
+
     async def _com_repeticao(
         self,
         rotulo: str,
-        passo: Callable[[httpx.AsyncClient, int], Awaitable[Provisionamento | None]],
-    ) -> Provisionamento:
+        passo: Callable[[httpx.AsyncClient, int], Awaitable[T | None]],
+        tentativas: int | None = None,
+    ) -> T:
+        limite = tentativas or self.tentativas
         async with httpx.AsyncClient(
             base_url=self.url, timeout=self.tempo_limite, transport=self._transporte
         ) as cliente:
-            for tentativa in range(1, self.tentativas + 1):
+            for tentativa in range(1, limite + 1):
                 feito = await passo(cliente, tentativa)
                 if feito is not None:
                     return feito
-                if tentativa < self.tentativas:
+                if tentativa < limite:
                     await self._dormir(self.espera(tentativa))
-        raise FalhaDeSistema(rotulo, f"sem sucesso depois de {self.tentativas} tentativas")
+        raise FalhaDeSistema(rotulo, f"sem sucesso depois de {limite} tentativas")
 
     async def _requisitar(
         self,

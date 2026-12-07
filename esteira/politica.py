@@ -122,3 +122,28 @@ def calcular_acessos(politica: Politica, *, email: str, time: str, nivel: str) -
         comuns=[acesso for acesso in todos if not sensivel(acesso)],
         sensiveis=[acesso for acesso in todos if sensivel(acesso)],
     )
+
+
+class AlvosDeRevogacao(BaseModel):
+    """Onde o desligamento procura a pessoa: os times do GitHub e os canais do chat da política."""
+
+    times_github: list[str]
+    canais: list[str]
+
+
+def alvos_de_revogacao(politica: Politica) -> AlvosDeRevogacao:
+    """Todos os times e canais que aparecem em algum bloco da política, inclusive `sensiveis`.
+
+    O GitHub e o chat não listam os times e canais de uma pessoa: o desligamento procura nos que a
+    política usa (requisito 6). E-mail e nuvem são lidos pelo e-mail da pessoa.
+    """
+    blocos = [
+        politica.todos,
+        *politica.por_time.values(),
+        *politica.por_nivel.values(),
+        politica.sensiveis,
+    ]
+    return AlvosDeRevogacao(
+        times_github=_sem_repetir([time for bloco in blocos for time in bloco.times_github]),
+        canais=_sem_repetir([canal for bloco in blocos for canal in bloco.canais]),
+    )

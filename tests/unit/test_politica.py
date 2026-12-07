@@ -1,4 +1,4 @@
-"""Testes de unidade de esteira/politica.py (F04, superfície POL-01).
+"""Testes de unidade de esteira/politica.py (F04, POL-01; F06, REV-01).
 
 A política entra em memória: a mesma de `dados/politica.json`, escrita à mão aqui. A leitura do
 arquivo real fica na suíte de integração (`tests/integration/test_sistemas.py`).
@@ -8,7 +8,13 @@ from __future__ import annotations
 
 import pytest
 
-from esteira.politica import Acesso, Politica, PoliticaIncompleta, calcular_acessos
+from esteira.politica import (
+    Acesso,
+    Politica,
+    PoliticaIncompleta,
+    alvos_de_revogacao,
+    calcular_acessos,
+)
 
 POLITICA = Politica.model_validate(
     {
@@ -176,3 +182,28 @@ def test_comuns_de_e_resumo_trazem_o_sistema_e_o_detalhe_da_trilha() -> None:
 def test_politica_recusa_bloco_com_campo_desconhecido() -> None:
     with pytest.raises(ValueError, match="sistemas_novos"):
         Politica.model_validate({"todos": {"sistemas_novos": ["x"]}})
+
+
+def test_alvos_de_revogacao_trazem_todos_os_times_e_canais_da_politica() -> None:
+    alvos = alvos_de_revogacao(POLITICA)
+
+    assert alvos.times_github == ["pagamentos", "risco", "plataforma", "infraestrutura", "dados"]
+    assert alvos.canais == ["geral", "avisos", "pagamentos", "risco", "plataforma", "dados"]
+
+
+def test_alvos_de_revogacao_incluem_os_sensiveis_e_os_niveis_sem_repetir() -> None:
+    politica = Politica.model_validate(
+        {
+            "todos": {"canais": ["geral"]},
+            "por_time": {"x": {"times_github": ["x"], "canais": ["geral", "x"]}},
+            "por_nivel": {"n": {"times_github": ["x", "nivel"], "canais": ["n"]}},
+            "sensiveis": {"times_github": ["secreto"], "canais": ["segredos"]},
+        }
+    )
+
+    alvos = alvos_de_revogacao(politica)
+
+    assert (alvos.times_github, alvos.canais) == (
+        ["x", "nivel", "secreto"],
+        ["geral", "x", "n", "segredos"],
+    )

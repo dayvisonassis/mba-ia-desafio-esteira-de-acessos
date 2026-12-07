@@ -1,4 +1,4 @@
-"""Testes de integração de esteira/sistemas.py e da leitura da política (F04, superfície SIS-02).
+"""Testes de integração de esteira/sistemas.py e da política (F04, SIS-02; F06, REV-02).
 
 O cliente fala com os sistemas reais da Nimbus (escrita de ~800 ms). A fixture `nimbus` reseta o
 estado antes e depois do teste e desliga as falhas no fim; as falhas de cada cenário são ligadas por
@@ -15,8 +15,13 @@ from typing import Any
 
 import httpx
 
-from esteira.politica import CAMINHO_POLITICA, calcular_acessos, carregar_politica
-from esteira.sistemas import ChamadaSistema, ClienteSistemas, Provisionamento
+from esteira.politica import (
+    CAMINHO_POLITICA,
+    alvos_de_revogacao,
+    calcular_acessos,
+    carregar_politica,
+)
+from esteira.sistemas import ChamadaSistema, ClienteSistemas, Provisionamento, Revogacao
 from tests.integration.conftest import URL_SISTEMAS
 
 RENATA = "renata.duarte@nimbus.dev"
@@ -169,3 +174,89 @@ async def test_nuvem_de_quem_ja_tem_o_papel_nao_escreve(nimbus: httpx.Client) ->
 
     escritas = [c for c in registro(nimbus) if c["operacao"] == "atribuir_papel"]
     assert (feito.efeito, escritas) == ("ja_existia", [])
+
+
+MARCOS = "marcos.vieira@nimbus.dev"
+PRISCILA = "priscila.alencar@nimbus.dev"
+
+
+async def revogar_tudo(email: str, chamadas: list[ChamadaSistema]) -> list[Revogacao]:
+    alvos = alvos_de_revogacao(carregar_politica())
+    sistemas = cliente()
+
+    async def github() -> list[Revogacao]:
+        return [
+            await sistemas.revogar_github(t, email, chamadas.append) for t in alvos.times_github
+        ]
+
+    async def chat() -> list[Revogacao]:
+        return [await sistemas.revogar_chat(c, email, chamadas.append) for c in alvos.canais]
+
+    conta, times, canais, papeis = await asyncio.gather(
+        sistemas.revogar_email(email, chamadas.append),
+        github(),
+        chat(),
+        sistemas.revogar_nuvem(email, chamadas.append),
+    )
+    return [conta, *times, *canais, *papeis]
+
+
+async def test_cliente_revoga_tudo_do_marcos_sem_tocar_a_priscila(
+    nimbus: httpx.Client,
+    verificador: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    priscila_antes = nimbus.get("/admin/estado", params={"email": PRISCILA}).json()
+
+    revogadas = await revogar_tudo(MARCOS, [])
+
+    assert [(r.acesso, r.efeito) for r in revogadas if r.efeito == "removido"] == [
+        (f"email:{MARCOS}", "removido"),
+        ("github:pagamentos", "removido"),
+        ("chat:geral", "removido"),
+        ("chat:avisos", "removido"),
+        ("chat:pagamentos", "removido"),
+        ("nuvem:leitura-basica", "removido"),
+        ("nuvem:pagamentos-leitura", "removido"),
+        ("nuvem:deploy-homolog", "removido"),
+        ("nuvem:deploy-producao", "removido"),
+    ]
+    assert nimbus.get("/admin/estado", params={"email": MARCOS}).json() == {
+        "email": False,
+        "times_github": [],
+        "canais": [],
+        "papeis_nuvem": [],
+    }
+    assert nimbus.get("/admin/estado", params={"email": PRISCILA}).json() == priscila_antes
+    verificacao = verificador("--pessoa", MARCOS, "--desligado")
+    assert verificacao.returncode == 0, verificacao.stdout
+
+
+async def test_revogacao_com_o_email_indisponivel_duas_vezes_remove_a_conta(
+    nimbus: httpx.Client,
+) -> None:
+    ligar_falhas(nimbus, {"email": {"modo": "indisponivel", "vezes": 2}})
+
+    feito = await cliente().revogar_email(PRISCILA, lambda _c: None)
+
+    contas = [(c["status"], c["efeito"]) for c in registro(nimbus) if c["sistema"] == "email"]
+    assert (feito.efeito, contas) == (
+        "removido",
+        [(503, "nenhum"), (503, "nenhum"), (204, "removido")],
+    )
+
+
+async def test_revogacao_da_nuvem_que_grava_e_falha_conta_o_404_como_removido(
+    nimbus: httpx.Client,
+) -> None:
+    ligar_falhas(nimbus, {"nuvem": {"modo": "grava_e_falha", "vezes": 1}})
+
+    revogadas = await cliente().revogar_nuvem(MARCOS, lambda _c: None)
+
+    remocoes = [
+        (c["status"], c["efeito"])
+        for c in registro(nimbus)
+        if c["operacao"] == "remover_atribuicao"
+    ]
+    assert [r.efeito for r in revogadas] == ["removido"] * 4
+    assert remocoes == [(504, "removido"), (404, "nao_encontrado")] + [(204, "removido")] * 3
+    assert nimbus.get("/admin/estado", params={"email": MARCOS}).json()["papeis_nuvem"] == []
