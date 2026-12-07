@@ -1,0 +1,14 @@
+{
+  "config": {
+    "maxFixAttempts": 3
+  },
+  "features": {
+    "F01": {
+      "state": "PENDING_EVALUATION",
+      "attempt": 0,
+      "lastEvaluationReport": null,
+      "baseRef": "d5bc98cdde1c54e534367ddab98c4ce541096773",
+      "updatedAt": "2026-12-06T23:00:00-03:00"
+    }
+  }
+}
