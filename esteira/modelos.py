@@ -114,3 +114,27 @@ class RespostaDadoFaltante(BaseModel):
     """A `resposta` a uma pendência `dado_faltante`."""
 
     texto: TextoNaoVazio
+
+
+Etapa = Literal[
+    "pedido_recebido",
+    "diretorio_consultado",
+    "pedido_estruturado",
+    "pergunta_rh",
+    "resposta_rh",
+    "acessos_calculados",
+    "aprovacao_solicitada",
+    "decisao_gestor",
+    "chamada_sistema",
+    "pedido_concluido",
+    "pedido_falhou",
+]
+ETAPAS: tuple[str, ...] = Etapa.__args__  # type: ignore[attr-defined]
+
+
+class EntradaTrilha(BaseModel):
+    """Um item da trilha de auditoria, como `GET /pedidos/{pedido_id}/trilha` devolve."""
+
+    horario: str
+    etapa: Etapa
+    detalhe: dict[str, Any]

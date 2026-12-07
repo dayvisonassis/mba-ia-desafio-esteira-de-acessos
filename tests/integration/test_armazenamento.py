@@ -1,4 +1,4 @@
-"""Testes de integração de esteira/armazenamento.py (F01, superfície ARM-01).
+"""Testes de integração de esteira/armazenamento.py (F01, ARM-01; F03, TRI-02: a trilha).
 
 O banco é um SQLite real, privado de cada teste, numa pasta temporária. As conexões abertas são
 fechadas no fim do teste pela fixture `abrir`.
@@ -6,6 +6,7 @@ fechadas no fim do teste pela fixture `abrir`.
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -13,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from esteira.armazenamento import Armazenamento, PedidoInexistente
-from esteira.modelos import RegistroPedido
+from esteira.modelos import EntradaTrilha, RegistroPedido
 
 FUSO = timezone(timedelta(hours=-3))
 PRIMEIRO = datetime(2026, 12, 6, 23, 0, 0, 123000, tzinfo=FUSO)
@@ -198,3 +199,127 @@ def test_criar_pedido_guarda_texto_com_aspas_e_comandos_sql_como_veio(
         armazenamento.obter_pedido(criado.id).texto,  # type: ignore[union-attr]
         armazenamento.obter_pedido(outro.id).texto,  # type: ignore[union-attr]
     ) == (hostil, "Pedido seguinte")
+
+
+def test_listar_trilha_devolve_as_entradas_na_ordem_de_gravacao(
+    abrir: Callable[..., Armazenamento],
+) -> None:
+    armazenamento = abrir(PRIMEIRO, SEGUNDO, TERCEIRO)
+    pedido_id = armazenamento.criar_pedido("Admissão da Carla Mendes").id
+
+    gravou = [
+        armazenamento.registrar_etapa(
+            pedido_id, "pedido_recebido", {"texto": "Admissão da Carla Mendes"}, chave="recebido"
+        ),
+        armazenamento.registrar_etapa(
+            pedido_id, "pedido_concluido", {"situacao": "concluido"}, chave="fim"
+        ),
+    ]
+
+    assert (gravou, armazenamento.listar_trilha(pedido_id)) == (
+        [True, True],
+        [
+            EntradaTrilha(
+                horario="2026-12-06T23:05:30.456-03:00",
+                etapa="pedido_recebido",
+                detalhe={"texto": "Admissão da Carla Mendes"},
+            ),
+            EntradaTrilha(
+                horario="2026-12-06T23:09:00.000-03:00",
+                etapa="pedido_concluido",
+                detalhe={"situacao": "concluido"},
+            ),
+        ],
+    )
+
+
+def test_registrar_etapa_ignora_chave_repetida_no_mesmo_pedido(
+    abrir: Callable[..., Armazenamento],
+) -> None:
+    armazenamento = abrir(PRIMEIRO, SEGUNDO, TERCEIRO, PRIMEIRO, SEGUNDO)
+    pedido_id = armazenamento.criar_pedido("Admissão do Rodrigo Salles").id
+    outro_id = armazenamento.criar_pedido("Admissão da Carla Mendes").id
+
+    primeira = armazenamento.registrar_etapa(
+        pedido_id,
+        "pergunta_rh",
+        {"pendencia_id": "p1", "mensagem": "Qual é o time?"},
+        chave="pausa:p1",
+    )
+    repetida = armazenamento.registrar_etapa(
+        pedido_id, "pergunta_rh", {"pendencia_id": "p1", "mensagem": "outra"}, chave="pausa:p1"
+    )
+    em_outro_pedido = armazenamento.registrar_etapa(
+        outro_id, "pergunta_rh", {"pendencia_id": "p1", "mensagem": "x"}, chave="pausa:p1"
+    )
+
+    assert (primeira, repetida, em_outro_pedido) == (True, False, True)
+    assert [e.detalhe for e in armazenamento.listar_trilha(pedido_id)] == [
+        {"pendencia_id": "p1", "mensagem": "Qual é o time?"}
+    ]
+
+
+def test_registrar_etapa_recusa_etapa_fora_da_lista(abrir: Callable[..., Armazenamento]) -> None:
+    armazenamento = abrir(PRIMEIRO, SEGUNDO)
+    pedido_id = armazenamento.criar_pedido("Admissão da Carla Mendes").id
+
+    with pytest.raises(ValueError, match="etapa desconhecida: etapa_inventada"):
+        armazenamento.registrar_etapa(pedido_id, "etapa_inventada", {}, chave="x")  # type: ignore[arg-type]
+
+    assert armazenamento.listar_trilha(pedido_id) == []
+
+
+def test_tabela_trilha_recusa_etapa_fora_da_lista_mesmo_sem_passar_pelo_codigo(
+    abrir: Callable[..., Armazenamento], tmp_path: Path
+) -> None:
+    armazenamento = abrir(PRIMEIRO)
+    pedido_id = armazenamento.criar_pedido("Admissão da Carla Mendes").id
+    armazenamento.fechar()
+
+    conexao = sqlite3.connect(tmp_path / "dados" / "esteira.db")
+    try:
+        with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
+            conexao.execute(
+                "INSERT INTO trilha (pedido_id, chave, horario, etapa, detalhe)"
+                " VALUES (?, 'x', '2026-12-06T23:00:00.000-03:00', 'etapa_inventada', '{}')",
+                (pedido_id,),
+            )
+    finally:
+        conexao.close()
+
+
+def test_listar_trilha_de_pedido_sem_entradas_devolve_lista_vazia(
+    abrir: Callable[..., Armazenamento],
+) -> None:
+    armazenamento = abrir(PRIMEIRO)
+    pedido_id = armazenamento.criar_pedido("Admissão da Carla Mendes").id
+
+    assert armazenamento.listar_trilha(pedido_id) == []
+
+
+def test_trilha_sobrevive_a_reabertura_do_banco(abrir: Callable[..., Armazenamento]) -> None:
+    primeiro = abrir(PRIMEIRO, SEGUNDO)
+    pedido_id = primeiro.criar_pedido("Admissão da Carla Mendes").id
+    primeiro.registrar_etapa(
+        pedido_id, "pedido_estruturado", {"tipo": "admissao", "pessoa": "Carla Mendes"}, chave="e1"
+    )
+    antes = primeiro.listar_trilha(pedido_id)
+    primeiro.fechar()
+
+    segundo = abrir(TERCEIRO)
+    repetida = segundo.registrar_etapa(pedido_id, "pedido_estruturado", {}, chave="e1")
+
+    assert (segundo.listar_trilha(pedido_id), repetida) == (antes, False)
+    assert len(antes) == 1
+
+
+def test_registrar_etapa_guarda_texto_com_aspas_e_comandos_sql_como_veio(
+    abrir: Callable[..., Armazenamento],
+) -> None:
+    armazenamento = abrir(PRIMEIRO, SEGUNDO)
+    pedido_id = armazenamento.criar_pedido("x").id
+    texto = 'Robert\'); DROP TABLE trilha;-- "ação"'
+
+    armazenamento.registrar_etapa(pedido_id, "pedido_recebido", {"texto": texto}, chave="recebido")
+
+    assert armazenamento.listar_trilha(pedido_id)[0].detalhe == {"texto": texto}

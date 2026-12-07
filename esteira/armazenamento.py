@@ -1,8 +1,12 @@
-"""Armazenamento persistente dos pedidos, em SQLite (`<pasta de dados>/esteira.db`).
+"""Armazenamento persistente dos pedidos e das trilhas, em SQLite (`<pasta de dados>/esteira.db`).
 
 O arquivo sobrevive ao reinício da API: uma nova instância sobre a mesma pasta lê o que a anterior
 gravou. O acesso é serializado por uma trava, porque a API atende um pedido por vez e o SQLite é
 um arquivo local.
+
+A tabela `trilha` guarda a trilha de auditoria de cada pedido, em ordem de gravação (`seq`). Cada
+entrada tem uma chave única no pedido: gravar de novo a mesma chave não cria outra entrada, o que
+absorve os eventos que o ADK reapresenta quando retoma um pedido.
 """
 
 from __future__ import annotations
@@ -14,10 +18,14 @@ import uuid
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
-from esteira.modelos import RegistroPedido, Situacao
+from esteira.modelos import ETAPAS, EntradaTrilha, Etapa, RegistroPedido, Situacao
 
-ESQUEMA = """
+_ETAPAS_SQL = ", ".join(f"'{etapa}'" for etapa in ETAPAS)
+
+ESQUEMA = (
+    """
 CREATE TABLE IF NOT EXISTS pedidos (
     id TEXT PRIMARY KEY,
     criado_em TEXT NOT NULL,
@@ -30,7 +38,19 @@ CREATE TABLE IF NOT EXISTS pedidos (
     criados TEXT NOT NULL DEFAULT '[]',
     revogados TEXT NOT NULL DEFAULT '[]'
 );
+CREATE TABLE IF NOT EXISTS trilha (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    pedido_id TEXT NOT NULL REFERENCES pedidos(id),
+    chave TEXT NOT NULL,
+    horario TEXT NOT NULL,
+    etapa TEXT NOT NULL CHECK (etapa IN ("""
+    + _ETAPAS_SQL
+    + """)),
+    detalhe TEXT NOT NULL,
+    UNIQUE (pedido_id, chave)
+);
 """
+)
 
 
 class PedidoInexistente(LookupError):
@@ -125,6 +145,41 @@ class Armazenamento:
         if cursor.rowcount == 0:
             raise PedidoInexistente(registro.id)
         return atualizado
+
+    def registrar_etapa(
+        self, pedido_id: str, etapa: Etapa, detalhe: dict[str, Any], *, chave: str
+    ) -> bool:
+        """Acrescenta uma entrada à trilha do pedido, no horário do relógio.
+
+        Devolve `False`, sem gravar, quando o pedido já tem uma entrada com essa chave. Lança
+        `ValueError` para uma etapa fora da lista fechada.
+        """
+        if etapa not in ETAPAS:
+            raise ValueError(f"etapa desconhecida: {etapa}")
+        momento = _horario(self._relogio())
+        conteudo = json.dumps(detalhe, ensure_ascii=False)
+        with self._trava:
+            cursor = self._conexao.execute(
+                "INSERT OR IGNORE INTO trilha (pedido_id, chave, horario, etapa, detalhe)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (pedido_id, chave, momento, etapa, conteudo),
+            )
+            self._conexao.commit()
+        return cursor.rowcount == 1
+
+    def listar_trilha(self, pedido_id: str) -> list[EntradaTrilha]:
+        """A trilha do pedido em ordem de gravação (vazia quando não há entradas)."""
+        with self._trava:
+            linhas = self._conexao.execute(
+                "SELECT horario, etapa, detalhe FROM trilha WHERE pedido_id = ? ORDER BY seq",
+                (pedido_id,),
+            ).fetchall()
+        return [
+            EntradaTrilha(
+                horario=linha["horario"], etapa=linha["etapa"], detalhe=json.loads(linha["detalhe"])
+            )
+            for linha in linhas
+        ]
 
     def fechar(self) -> None:
         """Fecha a conexão com o banco."""
