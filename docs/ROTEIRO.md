@@ -7,8 +7,8 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Estado atual
 
-- **Etapa:** Fase 4 — F02 implementada (3 etapas commitadas, 9 gates verdes, modelo real conferido).
-- **Próximo passo:** `evaluator` da F02; depois F03 Trilha de auditoria.
+- **Etapa:** Fase 4 — F01 e F02 CLEAN.
+- **Próximo passo:** F03 Trilha de auditoria — `spec-writer` → `implement-feature` → `evaluator`.
 - **Atualizado em:** 2026-12-07 02:27 (-03:00).
 
 ## Fase 0 — Preparação
@@ -58,8 +58,9 @@ Divisão final do [PRD](PRD.md), seção 8 (ondas: F01 → F02 → F03 → F04 �
 
 - [x] F01 Fundação: projeto, dependências fixadas, configuração, `.env.example`, API de pé —
       **CLEAN** (40 testes; processo real conferido: sem chave sai com 2, 404/200, reinício)
-- [ ] F02 Leitura do pedido: agente com `output_schema`, diretório pelo MCP, pendência
-      `dado_faltante` e nova pergunta para dado inexistente
+- [x] F02 Leitura do pedido: agente com `output_schema`, diretório pelo MCP, pendência
+      `dado_faltante` e nova pergunta para dado inexistente — **CLEAN** (92 testes; modelo real
+      `gemini-3.5-flash-lite` com reinício real da API: ids exatos em 5 chamadas)
 - [ ] F03 Trilha de auditoria: plugin do ADK e nós de código gravando o pedido estruturado, as
       perguntas e respostas, a decisão do gestor e cada chamada aos sistemas; `GET .../trilha`
 - [ ] F04 Política e provisionamento: acessos calculados em código, quatro sistemas em paralelo,
