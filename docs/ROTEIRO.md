@@ -7,9 +7,10 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Estado atual
 
-- **Etapa:** Fase 4 — F01 e F02 CLEAN.
-- **Próximo passo:** F03 Trilha de auditoria — `spec-writer` → `implement-feature` → `evaluator`.
-- **Atualizado em:** 2026-12-07 02:27 (-03:00).
+- **Etapa:** Fase 4 — F01, F02 e F03 CLEAN.
+- **Próximo passo:** F04 Política e provisionamento paralelo — `spec-writer` → `implement-feature` →
+  `evaluator`.
+- **Atualizado em:** 2026-12-07 02:41 (-03:00).
 
 ## Fase 0 — Preparação
 
@@ -61,8 +62,9 @@ Divisão final do [PRD](PRD.md), seção 8 (ondas: F01 → F02 → F03 → F04 �
 - [x] F02 Leitura do pedido: agente com `output_schema`, diretório pelo MCP, pendência
       `dado_faltante` e nova pergunta para dado inexistente — **CLEAN** (92 testes; modelo real
       `gemini-3.5-flash-lite` com reinício real da API: ids exatos em 5 chamadas)
-- [ ] F03 Trilha de auditoria: plugin do ADK e nós de código gravando o pedido estruturado, as
-      perguntas e respostas, a decisão do gestor e cada chamada aos sistemas; `GET .../trilha`
+- [x] F03 Trilha de auditoria: plugin do ADK e nós de código gravando o pedido estruturado, as
+      perguntas e respostas, a decisão do gestor e cada chamada aos sistemas; `GET .../trilha` —
+      **CLEAN** (129 testes; modelo real com reinício real: trilha igual e sem repetição)
 - [ ] F04 Política e provisionamento: acessos calculados em código, quatro sistemas em paralelo,
       idempotência por sistema e repetição diante de falhas
 - [ ] F05 Aprovação do gestor: pendência `aprovacao` com o gestor, sensíveis só após aprovar,
@@ -96,3 +98,5 @@ Divisão final do [PRD](PRD.md), seção 8 (ondas: F01 → F02 → F03 → F04 �
 | 2026-12-06 | Padrão `gemini-3.1-flash-lite`; desenvolvimento com `gemini-3.5-flash-lite` | mais barato que cumpre a tarefa (9/9); preserva a cota do modelo da entrega |
 | 2026-12-06 | Diretório consultado por código via MCP; o agente só interpreta o texto, com os ids válidos na instrução | evita a resposta vazia de modelo pequeno depois de ferramenta; o enunciado permite conferência por código |
 | 2026-12-06 | Sessões do ADK em SQLite com `ResumabilityConfig` | retomada num processo novo comprovada no protótipo |
+| 2026-12-07 | Trilha numa tabela própria de `var/esteira.db`, alimentada pelo plugin (mensagens e pausas, chaves estáveis) e pelos nós de código; `INSERT OR IGNORE` por chave | o ADK reapresenta eventos ao plugin na retomada; a saída do agente não chega ao plugin (dica do enunciado) |
+| 2026-12-07 | A trilha mascara a chave da API (segredos com 8+ caracteres) e trechos em formato de chave do Google; `pedido_falhou` registra a primeira exceção da esteira na cadeia de causas | nenhuma entrada pode expor a chave; uma chave curta de teste destruiria o texto; a causa útil é a da esteira |
