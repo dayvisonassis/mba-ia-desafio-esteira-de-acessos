@@ -7,9 +7,9 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Estado atual
 
-- **Etapa:** Fase 4 — F01 a F06 CLEAN.
-- **Próximo passo:** F07 Entrega — README (Arquitetura, Garantias, Como rodar), gate `readme` e o roteiro dos 12 passos em clone limpo (Windows e WSL).
-- **Atualizado em:** 2026-12-07 03:44 (-03:00).
+- **Etapa:** Fase 4 concluída — F01 a F06 CLEAN; F07 PENDING só pelo merge do PR (F07-C07).
+- **Próximo passo:** Fase 5 — conferência dos critérios de aceite, revisão por subagente Opus 5.5, correções, validação final, PR e relatório.
+- **Atualizado em:** 2026-12-07 04:05 (-03:00).
 
 ## Fase 0 — Preparação
 
@@ -72,8 +72,10 @@ Divisão final do [PRD](PRD.md), seção 8 (ondas: F01 → F02 → F03 → F04 �
       modelo real com reinício real: passos 5, 6, 7 e 11)
 - [x] F06 Desligamento: revogação completa nos quatro sistemas, sem tocar em outras pessoas,
       insistindo diante de falhas — **CLEAN** (214 testes; modelo real: passos 9 e 10)
-- [ ] F07 Entrega: `README.md` (Arquitetura, Garantias, Como rodar) e o fluxo completo do avaliador
-      num clone limpo
+- [x] F07 Entrega: `README.md` (Arquitetura, Garantias, Como rodar) e o fluxo completo do avaliador
+      num clone limpo — gates 10/10; `scripts/validar_fluxo.py` passa os 12 passos em clone limpo no
+      Windows (75 s) e no WSL Ubuntu 22.04 (46 s) com `gemini-3.1-flash-lite`; **PENDING** só por
+      F07-C07 (tudo na `main`), que depende do merge do PR pelo usuário
 
 ## Fase 5 — Conclusão
 
@@ -107,3 +109,5 @@ Divisão final do [PRD](PRD.md), seção 8 (ondas: F01 → F02 → F03 → F04 �
 | 2026-12-07 | Aprovação como quinto ramo paralelo (`aprovar_sensiveis`, `rerun_on_resume`), com o id da pausa gerado em `calcular_acessos` | só o ramo pausa e os comuns são criados durante a espera; o id precisa ser o mesmo quando o ramo roda de novo na retomada |
 | 2026-12-07 | `acessos.criados` mostra, durante a espera, os comuns já criados (cada ramo grava `criados_<sistema>` no estado) | os acessos já existem nos sistemas; a resposta diz o que o pedido criou |
 | 2026-12-07 | Desligamento em quatro ramos paralelos de revogação, só pelo e-mail conferido: e-mail `DELETE` (404 conta), GitHub e chat lendo os times e canais da política, nuvem lendo as atribuições da pessoa e apagando por id; 15 tentativas | "insistir até concluir"; "ninguém mais é afetado"; GitHub e chat não listam os acessos de uma pessoa |
+| 2026-12-07 | Roteiro `scripts/validar_fluxo.py`: o avaliador sobe os serviços da Nimbus; o roteiro controla só a API, parando com Ctrl+C real (SIGINT no Linux, Ctrl+Break no Windows, que o uvicorn trata como Ctrl+C) | o passo 7 exige parar e subir a API com o mesmo comando |
+| 2026-12-07 | F07 fica PENDING até o merge do PR (critério F07-C07, tudo na `main`) | o merge é decisão do usuário; todos os outros critérios da F07 foram verificados |
