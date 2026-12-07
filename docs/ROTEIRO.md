@@ -7,9 +7,9 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Estado atual
 
-- **Etapa:** Fase 4 — F01 CLEAN.
-- **Próximo passo:** F02 Leitura do pedido — `spec-writer` → `implement-feature` → `evaluator`.
-- **Atualizado em:** 2026-12-06 22:55 (-03:00).
+- **Etapa:** Fase 4 — F02 implementada (3 etapas commitadas, 9 gates verdes, modelo real conferido).
+- **Próximo passo:** `evaluator` da F02; depois F03 Trilha de auditoria.
+- **Atualizado em:** 2026-12-07 02:27 (-03:00).
 
 ## Fase 0 — Preparação
 
