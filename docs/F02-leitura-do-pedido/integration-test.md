@@ -111,4 +111,4 @@ Testes novos ou alterados pela onda de correções da revisão final; cada um fo
 | Teste | Correção | Vermelho (inversão) | Restaurado |
 |---|---|---|---|
 | `test_erro_5xx_do_gemini_e_repetido_e_a_admissao_da_carla_conclui (test_api_provisionamento.py)` | I2; `ModeloFalso(erros=[ServerError(503)])`, 2 chamadas ao modelo | 2 chamadas esperadas como 3: falhou | verde |
-| `test_erro_429_do_gemini_nao_e_repetido_e_o_pedido_falha (test_api_provisionamento.py)` | I2; `ClientError(429)` não é repetido, 1 chamada | 1 chamada esperada como 2: falhou | verde |
+| `test_erro_429_do_gemini_nao_e_repetido_e_o_pedido_falha (test_api_provisionamento.py)` | I2; `ClientError(429)` não é repetido, 1 chamada | 1 chamada esperada como 2: falhou | verde |

@@ -96,4 +96,4 @@ Testes novos ou alterados pela onda de correções da revisão final; cada um fo
 | Teste | Correção | Vermelho (inversão) | Restaurado |
 |---|---|---|---|
 | `test_trilha_do_rodrigo_traz_perguntas_e_respostas_em_ordem` | M6; `diretorio_consultado` de conferência antes de cada `pergunta_rh`, com `lido` e `faltas` | `citado="Dados"` na segunda rodada: falhou | verde |
-| `test_trilha_sobrevive_ao_reinicio_sem_entradas_repetidas` | M6; a chave do teste passa a distinguir as rodadas da conferência | ajuste de chave; coberto pelo teste acima | verde |
+| `test_trilha_sobrevive_ao_reinicio_sem_entradas_repetidas` | M6; a chave do teste passa a distinguir as rodadas da conferência | ajuste de chave; coberto pelo teste acima | verde |

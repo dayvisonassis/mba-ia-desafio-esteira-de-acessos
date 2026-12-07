@@ -115,4 +115,4 @@ Testes novos ou alterados pela onda de correções da revisão final; cada um fo
 | `test_carregar_configuracao_sem_argumento_le_o_env_da_pasta_atual` | M5 | `outra` esperado: falhou | verde |
 | `test_carregar_configuracao_mantem_a_pasta_de_dados_absoluta` | M5 | `tmp_path / "x"`: falhou | verde |
 | `test_carregar_configuracao_sem_env_em_lugar_nenhum_recusa` | M5 | sem inversão própria: a recusa já é coberta pelos testes de chave ausente | verde |
-| `testes de padrão e de `main` (`test_config.py`, `test_principal.py`)` | M5; pasta de dados passa a `RAIZ_PROJETO / "var"` | expectativa ajustada, não nova | verde |
+| `testes de padrão e de `main` (`test_config.py`, `test_principal.py`)` | M5; pasta de dados passa a `RAIZ_PROJETO / "var"` | expectativa ajustada, não nova | verde |
