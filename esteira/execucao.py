@@ -26,6 +26,7 @@ from esteira.modelos import (
     PendenciaAprovacao,
     PendenciaDadoFaltante,
     RegistroPedido,
+    RespostaAprovacao,
     RespostaDadoFaltante,
 )
 from esteira.trilha import FUNCAO_PAUSA, Trilha
@@ -48,7 +49,17 @@ class RespostaInvalida(ValueError):
         self.detalhes = detalhes
 
 
-FORMATOS_DE_RESPOSTA: dict[str, type[BaseModel]] = {"dado_faltante": RespostaDadoFaltante}
+FORMATOS_DE_RESPOSTA: dict[str, type[BaseModel]] = {
+    "dado_faltante": RespostaDadoFaltante,
+    "aprovacao": RespostaAprovacao,
+}
+CRIADOS_POR_RAMO = (
+    "criados_email",
+    "criados_github",
+    "criados_chat",
+    "criados_nuvem",
+    "criados_sensiveis",
+)
 
 
 def pendencia_aberta(sessao: Session) -> Pendencia | None:
@@ -96,6 +107,25 @@ def causa_do_erro(erro: BaseException) -> BaseException:
     return propria or cadeia[-1]
 
 
+def acessos_criados(estado: dict[str, Any], anteriores: list[str]) -> list[str]:
+    """Os acessos criados pelo pedido: os do fim do fluxo ou, antes, os dos ramos já concluídos.
+
+    Enquanto um pedido espera o gestor, os ramos comuns já terminaram e gravaram
+    `criados_<sistema>`; a lista sai na ordem do cálculo da política (comuns, depois sensíveis).
+    """
+    if "acessos_criados" in estado:
+        return list(estado["acessos_criados"])
+    parciais = {rotulo for chave in CRIADOS_POR_RAMO for rotulo in estado.get(chave) or []}
+    if not parciais:
+        return anteriores
+    calculado = estado.get("acessos") or {}
+    ordem = [
+        f"{acesso['sistema']}:{acesso['recurso']}"
+        for acesso in [*calculado.get("comuns", []), *calculado.get("sensiveis", [])]
+    ]
+    return [rotulo for rotulo in ordem if rotulo in parciais]
+
+
 def projetar(registro: RegistroPedido, sessao: Session | None, *, falhou: bool) -> RegistroPedido:
     """O registro do pedido com a situação, a pendência, o pedido e os acessos da sessão."""
     estado: dict[str, Any] = dict(sessao.state) if sessao else {}
@@ -112,7 +142,7 @@ def projetar(registro: RegistroPedido, sessao: Session | None, *, falhou: bool) 
             "situacao": situacao,
             "pendencia": pendencia.model_dump() if pendencia else None,
             "pedido": estado.get("pedido") or registro.pedido.model_dump(),
-            "criados": estado.get("acessos_criados", registro.criados),
+            "criados": acessos_criados(estado, registro.criados),
             "revogados": estado.get("acessos_revogados", registro.revogados),
         }
     )

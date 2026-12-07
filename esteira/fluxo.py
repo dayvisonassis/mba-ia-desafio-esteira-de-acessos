@@ -6,7 +6,8 @@ Grafo:
     conferir_pedido --faltando--> perguntar_rh → leitor_pedido   (até o pedido ficar completo)
     conferir_pedido --completo--> calcular_acessos
     calcular_acessos --admissao--> (provisionar_email, provisionar_github, provisionar_chat,
-                                    provisionar_nuvem) → juncao_sistemas → concluir
+                                    provisionar_nuvem, aprovar_sensiveis) → juncao_sistemas
+                                    → concluir
     calcular_acessos --desligamento--> concluir
 
 Política e provisionamento (F04): `calcular_acessos` aplica a política em código
@@ -14,6 +15,12 @@ Política e provisionamento (F04): `calcular_acessos` aplica a política em cód
 acessos comuns do seu sistema pelo `ClienteSistemas`, e o `JoinNode` espera os quatro. Um ramo que
 não consegue garantir um acesso devolve o que criou e o motivo, sem derrubar os irmãos; `concluir`
 junta os criados e marca o pedido como concluído ou falho.
+
+Aprovação do gestor (F05): `aprovar_sensiveis` é um quinto ramo da mesma tupla. Sem acessos
+sensíveis, devolve na hora; com eles, pausa com `RequestInput` (só esse ramo pausa: os comuns são
+criados durante a espera) e, retomado com a decisão do gestor, cria os sensíveis em paralelo ou
+conclui sem eles. O id da pausa vem da saída de `calcular_acessos`, gravada na sessão, para ser o
+mesmo quando o ramo roda de novo na retomada — inclusive depois de um reinício da API.
 
 O agente (`leitor_pedido`) só interpreta o texto. Os nós de código consultam o diretório pelo MCP,
 conferem o que o agente leu e decidem o caminho; a pausa para o RH é um `RequestInput`, retomado
@@ -28,6 +35,7 @@ aos sistemas (`chamada_sistema`). O texto recebido, as perguntas e as respostas 
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator
 from typing import Any
@@ -39,11 +47,13 @@ from google.adk.models.base_llm import BaseLlm
 from google.adk.workflow import JoinNode, node
 from google.genai import types
 
+from esteira.aprovacao import mensagem_de_aprovacao, payload_de_aprovacao
 from esteira.diretorio import Catalogo, ClienteDiretorio
 from esteira.leitura import PedidoLido, conferir, criar_leitor
-from esteira.politica import AcessosCalculados, Politica, Sistema
+from esteira.modelos import Gestor
+from esteira.politica import Acesso, AcessosCalculados, Politica, Sistema
 from esteira.politica import calcular_acessos as aplicar_politica
-from esteira.sistemas import ChamadaSistema, ClienteSistemas, FalhaDeSistema
+from esteira.sistemas import ChamadaSistema, ClienteSistemas, FalhaDeSistema, Provisionamento
 from esteira.trilha import Trilha
 
 NOME_FLUXO = "esteira"
@@ -52,6 +62,7 @@ RAMOS_DOS_SISTEMAS = (
     "provisionar_github",
     "provisionar_chat",
     "provisionar_nuvem",
+    "aprovar_sensiveis",
 )
 
 
@@ -146,6 +157,12 @@ def criar_fluxo(
             nivel=str(node_input["nivel"]),
         )
         calculado = calculo.model_dump(mode="json")
+        if calculo.sensiveis:
+            calculado |= {
+                "pessoa": node_input["pessoa"],
+                "gestor": node_input["gestor"],
+                "aprovacao_id": str(uuid.uuid4()),
+            }
         ctx.state["acessos"] = calculado
         trilha.registrar(ctx.session.id, "acessos_calculados", calculo.resumo())
         yield Event(output=calculado, actions=EventActions(route="admissao"))
@@ -163,6 +180,7 @@ def criar_fluxo(
             try:
                 feito = await sistemas.garantir(acesso, calculo.email, ao_chamar)
             except FalhaDeSistema as erro:
+                ctx.state[f"criados_{sistema}"] = criados
                 return {
                     "sistema": sistema,
                     "criados": criados,
@@ -170,6 +188,7 @@ def criar_fluxo(
                     "falha": str(erro),
                 }
             (criados if feito.efeito == "criado" else existentes).append(feito.acesso)
+        ctx.state[f"criados_{sistema}"] = criados
         return {"sistema": sistema, "criados": criados, "existentes": existentes, "falha": None}
 
     async def provisionar_email(ctx: Context, node_input: dict[str, Any]) -> dict[str, Any]:
@@ -184,6 +203,52 @@ def criar_fluxo(
     async def provisionar_nuvem(ctx: Context, node_input: dict[str, Any]) -> dict[str, Any]:
         return await provisionar(ctx, node_input, "nuvem")
 
+    @node(rerun_on_resume=True)
+    async def aprovar_sensiveis(ctx: Context, node_input: dict[str, Any]) -> AsyncIterator[Any]:
+        calculo = AcessosCalculados.model_validate(node_input)
+        if not calculo.sensiveis:
+            yield {"sistema": "sensiveis", "criados": [], "existentes": [], "falha": None}
+            return
+        pausa = str(node_input["aprovacao_id"])
+        resposta = ctx.resume_inputs.get(pausa)
+        rotulos = [acesso.rotulo for acesso in calculo.sensiveis]
+        if resposta is None:
+            gestor = Gestor.model_validate(node_input["gestor"])
+            yield RequestInput(
+                interrupt_id=pausa,
+                message=mensagem_de_aprovacao(gestor, str(node_input["pessoa"]), rotulos),
+                payload=payload_de_aprovacao(gestor, rotulos),
+                response_schema=None,
+            )
+            return
+        aprovado = isinstance(resposta, dict) and resposta.get("aprovado") is True
+        if not aprovado:
+            ctx.state["criados_sensiveis"] = []
+            yield {"sistema": "sensiveis", "criados": [], "existentes": [], "falha": None}
+            return
+        pedido_id = ctx.session.id
+
+        def ao_chamar(chamada: ChamadaSistema) -> None:
+            trilha.registrar(pedido_id, "chamada_sistema", chamada.model_dump(mode="json"))
+
+        async def garantir(acesso: Acesso) -> Provisionamento | FalhaDeSistema:
+            try:
+                return await sistemas.garantir(acesso, calculo.email, ao_chamar)
+            except FalhaDeSistema as erro:
+                return erro
+
+        resultados = await asyncio.gather(*(garantir(acesso) for acesso in calculo.sensiveis))
+        feitos = [r for r in resultados if isinstance(r, Provisionamento)]
+        falhas = [str(r) for r in resultados if isinstance(r, FalhaDeSistema)]
+        criados = [feito.acesso for feito in feitos if feito.efeito == "criado"]
+        ctx.state["criados_sensiveis"] = criados
+        yield {
+            "sistema": "sensiveis",
+            "criados": criados,
+            "existentes": [feito.acesso for feito in feitos if feito.efeito == "ja_existia"],
+            "falha": "; ".join(falhas) or None,
+        }
+
     async def concluir(ctx: Context, node_input: dict[str, Any]) -> dict[str, Any]:
         pedido_id = ctx.session.id
         ramos = [node_input[nome] for nome in RAMOS_DOS_SISTEMAS if nome in node_input]
@@ -191,7 +256,9 @@ def criar_fluxo(
             calculo = AcessosCalculados.model_validate(ctx.state["acessos"])
             feitos = {rotulo for ramo in ramos for rotulo in ramo["criados"]}
             ctx.state["acessos_criados"] = [
-                acesso.rotulo for acesso in calculo.comuns if acesso.rotulo in feitos
+                acesso.rotulo
+                for acesso in [*calculo.comuns, *calculo.sensiveis]
+                if acesso.rotulo in feitos
             ]
             falhas = [str(ramo["falha"]) for ramo in ramos if ramo["falha"]]
             if falhas:
@@ -204,7 +271,13 @@ def criar_fluxo(
         return {"situacao": "concluido"}
 
     leitor = criar_leitor(modelo)
-    ramos = (provisionar_email, provisionar_github, provisionar_chat, provisionar_nuvem)
+    ramos = (
+        provisionar_email,
+        provisionar_github,
+        provisionar_chat,
+        provisionar_nuvem,
+        aprovar_sensiveis,
+    )
     juncao = JoinNode(name="juncao_sistemas")
     return Workflow(
         name=NOME_FLUXO,

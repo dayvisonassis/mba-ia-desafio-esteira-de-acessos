@@ -1,4 +1,4 @@
-"""Testes de unidade de esteira/modelos.py (F01, superfície MOD-01)."""
+"""Testes de unidade de esteira/modelos.py (F01, superfície MOD-01; F05, APR-01)."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from esteira.modelos import (
     PendenciaAprovacao,
     PendenciaDadoFaltante,
     RegistroPedido,
+    RespostaAprovacao,
 )
 
 GESTORA = {"id": "g3", "nome": "Sofia Arantes", "email": "sofia.arantes@nimbus.dev"}
@@ -135,3 +136,18 @@ def test_registro_recusa_situacao_fora_do_contrato() -> None:
 def test_registro_recusa_pendencia_de_tipo_desconhecido() -> None:
     with pytest.raises(ValidationError, match="pendencia"):
         registro(pendencia={"id": "int-9", "tipo": "outro", "mensagem": "?"})
+
+
+@pytest.mark.parametrize("aprovado", [True, False])
+def test_resposta_aprovacao_aceita_aprovado_booleano(aprovado: bool) -> None:
+    assert RespostaAprovacao.model_validate({"aprovado": aprovado}).aprovado is aprovado
+
+
+@pytest.mark.parametrize(
+    "resposta",
+    [{"aprovado": "true"}, {"aprovado": 1}, {"aprovado": None}, {}, {"texto": "sim"}],
+    ids=["texto", "numero", "nulo", "vazia", "outro-formato"],
+)
+def test_resposta_aprovacao_recusa_aprovado_que_nao_e_booleano(resposta: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError, match="aprovado"):
+        RespostaAprovacao.model_validate(resposta)

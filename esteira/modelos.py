@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StrictBool, StringConstraints
 
 Situacao = Literal["aguardando_resposta", "concluido", "falhou"]
 TipoPedido = Literal["admissao", "desligamento"]
@@ -114,6 +114,12 @@ class RespostaDadoFaltante(BaseModel):
     """A `resposta` a uma pendência `dado_faltante`."""
 
     texto: TextoNaoVazio
+
+
+class RespostaAprovacao(BaseModel):
+    """A `resposta` a uma pendência `aprovacao`: `{"aprovado": true}` ou `{"aprovado": false}`."""
+
+    aprovado: StrictBool
 
 
 Etapa = Literal[
