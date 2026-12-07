@@ -147,8 +147,12 @@ solução: nenhuma skill escreve ali, e nenhum gate o roda.
   - `verificador`: roda `nimbus-verificar` como comando externo e devolve o processo (código 0 =
     conforme);
   - `sem_gemini` (automática): recusa resolver `googleapis.com`;
-  - `api`: **a ser acrescentada pela F01** — a aplicação FastAPI em processo (cliente HTTP sobre ASGI),
-    com o modelo substituído por dublê e os bancos numa pasta temporária. *Provisória até a F01.*
+  - `abrir_api` e `api` (acrescentadas pela F01): a aplicação de `criar_app` em processo, com o
+    ciclo de vida executado pelo `TestClient` do FastAPI, sobre uma pasta de dados temporária.
+    Devolvem um `ApiDeTeste` com `.cliente` (o `TestClient`), `.armazenamento` (para preparar e
+    conferir dados) e `.fechar()` (encerra como o Ctrl+C). `abrir_api(**ajustes)` aceita campos
+    da `Configuracao` e pode ser chamada de novo sobre a mesma pasta para simular o reinício; tudo o
+    que abriu é fechado no fim do teste. O dublê do modelo entra pelos ajustes a partir da F02.
 - Autenticação: não há (fora de escopo no enunciado).
 
 ### Política de dados

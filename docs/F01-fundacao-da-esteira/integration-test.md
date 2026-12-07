@@ -44,3 +44,37 @@ desfecho.
 | 1 (8 testes) | `uv run python -m pytest tests/integration/test_armazenamento.py -q --import-mode=importlib -o asyncio_mode=auto -o pythonpath=. -p no:cacheprovider` | 8 | 8 passaram (0,44 s) |
 | 1 — vermelho (E5) | mesmo comando, com cada expectativa invertida | 8 | 8 falharam na asserção, nenhum erro de fixture (o fechamento das conexões rodou) |
 | 1 — restaurado | mesmo comando, arquivo restaurado da cópia fora do repositório | 8 | 8 passaram (0,40 s) |
+
+## GET /pedidos/{pedido_id} — `tests/integration/test_api_fundacao.py`
+
+### Testes
+
+| Teste | Objetivo | Entrada | Esperado |
+|---|---|---|---|
+| `test_consultar_pedido_responde_404_em_json_para_id_inexistente` | não encontrado | `GET /pedidos/id-que-nao-existe` | 404, `{"erro": "pedido não encontrado"}` |
+| `test_consultar_pedido_responde_200_com_os_cinco_campos_do_pedido_gravado` | sucesso | pedido da Beatriz gravado com pendência de aprovação e acessos | 200 e exatamente os cinco campos, com os valores gravados |
+| `test_consultar_pedido_mostra_as_cinco_chaves_do_pedido_mesmo_sem_dados` | fronteira (pedido ainda vazio) | pedido recém-criado | 200; `pedido` com as cinco chaves nulas |
+| `test_consultar_pedido_devolve_o_mesmo_pedido_depois_do_reinicio_da_aplicacao` | persistência no reinício | grava, encerra a aplicação, abre outra na mesma pasta | 200 nas duas, corpos idênticos |
+| `test_consultar_pedido_responde_404_para_id_com_aspas_e_sql` | entrada hostil | `GET /pedidos/x' OR '1'='1` | 404, `{"erro": "pedido não encontrado"}` |
+
+### Crescimento de consultas
+
+O projeto não declara contador de consultas: nenhum teste de crescimento.
+
+### Notas
+
+- Autenticação e autorização: não se aplicam (fora de escopo no enunciado; a rota não exige
+  principal). Validação: o único parâmetro é texto livre no caminho, sem regra; o segmento vazio
+  leva a outra rota, então o caso não se aplica.
+- Os pedidos são gravados pelo armazenamento que a própria aplicação abriu (`api.armazenamento`),
+  num banco privado do teste; a fixture fecha a aplicação no fim, inclusive quando o teste falha.
+- Aviso da biblioteca (não do código): `StarletteDeprecationWarning` do `TestClient` sobre o httpx.
+
+### Execução
+
+| Lote | Comando | Executados | Resultado |
+|---|---|---|---|
+| 1 (5 testes) | `uv run python -m pytest tests/integration/test_api_fundacao.py -q --import-mode=importlib -o asyncio_mode=auto -o pythonpath=. -p no:cacheprovider` | 5 | 5 passaram (0,30 s) |
+| 1 — vermelho (E5) | mesmo comando, com cada expectativa invertida | 5 | 5 falharam na asserção, nenhum erro de fixture |
+| 1 — restaurado | mesmo comando, arquivo restaurado da cópia fora do repositório | 5 | 5 passaram (0,25 s) |
+| suíte | `uv run python scripts/run_gate.py integration` | 13 | 13 passaram |

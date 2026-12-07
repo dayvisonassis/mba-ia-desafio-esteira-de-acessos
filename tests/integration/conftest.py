@@ -11,8 +11,10 @@ ao estado inicial. Nenhum teste altera `dados/`, `nimbus/` ou `testes/`, nem imp
 O Gemini nunca é chamado: a fixture automática `sem_gemini` recusa a resolução de qualquer endereço
 `googleapis.com`. O modelo é substituído por um dublê no ponto de troca que a aplicação oferece.
 
-A fixture `api` (a aplicação com dublê do modelo e bancos numa pasta temporária) é acrescentada pela
-feature F01, que cria a fábrica da aplicação.
+A aplicação entra pelas fixtures `abrir_api` e `api` (acrescentadas pela F01): cada uma monta a
+aplicação de `criar_app` sobre uma pasta de dados temporária, com o ciclo de vida executado pelo
+`TestClient` do FastAPI. `abrir_api()` pode ser chamada mais de uma vez sobre a mesma pasta, para
+simular o reinício da API; tudo o que ela abriu é fechado no fim do teste.
 """
 
 from __future__ import annotations
@@ -28,6 +30,11 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
+
+from esteira.api import criar_app
+from esteira.armazenamento import Armazenamento
+from esteira.config import Configuracao
 
 URL_SISTEMAS = os.environ.get("NIMBUS_SISTEMAS_URL", "http://localhost:8100")
 URL_DIRETORIO = os.environ.get("NIMBUS_DIRETORIO_URL", "http://localhost:8765/mcp")
@@ -86,3 +93,52 @@ def verificador() -> Callable[..., subprocess.CompletedProcess[str]]:
         )
 
     return rodar
+
+
+class ApiDeTeste:
+    """A aplicação da esteira em processo, com o ciclo de vida já executado."""
+
+    def __init__(self, configuracao: Configuracao) -> None:
+        self.configuracao = configuracao
+        self.cliente = TestClient(criar_app(configuracao))
+        self.cliente.__enter__()
+        self._aberta = True
+
+    @property
+    def armazenamento(self) -> Armazenamento:
+        """O armazenamento que a aplicação abriu, para preparar e conferir dados."""
+        armazenamento: Armazenamento = self.cliente.app.state.armazenamento  # type: ignore[attr-defined]
+        return armazenamento
+
+    def fechar(self) -> None:
+        """Encerra a aplicação (como o Ctrl+C); chamar de novo não faz nada."""
+        if self._aberta:
+            self.cliente.__exit__(None, None, None)
+            self._aberta = False
+
+
+@pytest.fixture
+def abrir_api(tmp_path: Path) -> Iterator[Callable[..., ApiDeTeste]]:
+    """Fábrica de aplicações sobre a mesma pasta de dados temporária do teste."""
+    abertas: list[ApiDeTeste] = []
+
+    def abrir(**ajustes: Any) -> ApiDeTeste:
+        campos: dict[str, Any] = {
+            "chave_api": "chave-de-teste",
+            "url_sistemas": URL_SISTEMAS,
+            "url_diretorio": URL_DIRETORIO,
+            "dir_dados": tmp_path / "dados",
+        }
+        api = ApiDeTeste(Configuracao(**{**campos, **ajustes}))
+        abertas.append(api)
+        return api
+
+    yield abrir
+    for api in reversed(abertas):
+        api.fechar()
+
+
+@pytest.fixture
+def api(abrir_api: Callable[..., ApiDeTeste]) -> ApiDeTeste:
+    """Uma aplicação aberta sobre a pasta de dados temporária do teste."""
+    return abrir_api()

@@ -71,3 +71,36 @@ Escrito pelo `unit-test-writer` (modo autônomo), despachado pelo `implement-fea
 | 2 — vermelho (E4) | mesmo comando, com cada expectativa invertida | 9 | 9 falharam, todos na asserção (`AssertionError` ou `Regex pattern did not match`) | 0,46 s |
 | 2 — restaurado | mesmo comando, arquivo restaurado da cópia fora do repositório | 9 | 9 passaram | 0,20 s |
 | suíte | `uv run python scripts/run_gate.py unit` | 21 | 21 passaram | — |
+
+## esteira/principal.py — `tests/unit/test_principal.py`
+
+### Comportamentos
+
+| Unidade | Cenário | Dublês | Resultado esperado | Teste |
+|---|---|---|---|---|
+| `main` | configuração inválida | `carregar_configuracao` que lança `ConfiguracaoInvalida`; `uvicorn` falso | `SystemExit` com código 2 | `test_main_sai_com_codigo_2_quando_a_configuracao_e_invalida` |
+| `main` | configuração inválida | idem | stderr = `esteira-api: Defina GOOGLE_API_KEY no arquivo .env (veja o README, seção Como rodar)` | `test_main_explica_no_stderr_como_corrigir_quando_a_configuracao_e_invalida` |
+| `main` | configuração inválida | idem | o servidor não sobe | `test_main_nao_sobe_o_servidor_quando_a_configuracao_e_invalida` |
+| `main` | configuração válida | `carregar_configuracao` falso; `uvicorn` falso | servidor com uma `FastAPI`, `127.0.0.1`, `8000` | `test_main_sobe_a_aplicacao_em_127_0_0_1_porta_8000` |
+| `main` | configuração válida | idem | uma linha de log com endereço, modelo, URLs e pasta de dados | `test_main_registra_endereco_modelo_urls_e_pasta_de_dados` |
+| `main` | configuração válida | idem | a chave não aparece em nenhum registro de log | `test_main_nunca_registra_a_chave_no_log` |
+
+### Notas
+
+- `carregar_configuracao` é trocada no módulo da unidade, que a importou pelo nome (I3, PY-1): o
+  `.env` real nunca é lido. `uvicorn` é trocado no módulo da unidade por um dublê que só registra
+  a chamada: nenhum servidor real sobe (I2). `criar_app` roda de verdade, porque é lógica do
+  próprio projeto e não faz I/O ao montar a aplicação (I7).
+- A mensagem esperada no stderr é a da decisão da spec (F01, "Falta de chave"); a unidade a
+  prefixa com `esteira-api: `.
+- O que o processo real faz (subir em `:8000`, Ctrl+C e nova subida) é `runtime-only` (RUN-01) e
+  fica com a checagem em ambiente.
+
+### Execução
+
+| Lote | Comando | Executados | Resultado | Tempo |
+|---|---|---|---|---|
+| 3 (6 testes) | `uv run python -m pytest tests/unit/test_principal.py -q --import-mode=importlib -o asyncio_mode=auto -o pythonpath=. -p no:cacheprovider` | 6 | 6 passaram | 0,73 s (sessão, com o import do FastAPI) |
+| 3 — vermelho (E4) | mesmo comando, com cada expectativa invertida | 6 | 6 falharam na asserção | 0,98 s |
+| 3 — restaurado | mesmo comando, arquivo restaurado da cópia fora do repositório | 6 | 6 passaram | 0,75 s |
+| suíte | `uv run python scripts/run_gate.py unit` | 27 | 27 passaram | 0,65 s (sessão) |
