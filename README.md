@@ -70,7 +70,7 @@ graph TD
 | `receber` | código | guarda o texto original e abre a conversa com o RH | o texto volta ao agente a cada resposta do RH |
 | `consultar_diretorio` | código | lê pelo servidor MCP os times (com o gestor), cargos e níveis válidos (`listar_times`, `listar_cargos`) | o diretório só é consultado pelo MCP; os ids válidos vão para a instrução do agente |
 | `leitor_pedido` | **agente** (`LlmAgent` com `output_schema`) | transforma o texto em `tipo`, `pessoa`, `time`, `cargo`, `nivel` (ids do diretório ou `null`) | é a única parte que precisa de linguagem natural; o esquema de saída não tem campo de acesso, então o modelo não tem como escolher acesso |
-| `conferir_pedido` | código | confere cada campo no diretório pelo MCP (`consultar_time`, `consultar_colaborador` no desligamento), deriva o e-mail pela regra 3 e decide: completo ou faltando. O termo citado pelo RH tem precedência sobre o id do modelo: um id que não bate com o termo citado vira pergunta | o modelo pode errar ou inventar; a conferência é determinística e diz ao RH o que não existe ("O time Jurídico não existe no diretório…") |
+| `conferir_pedido` | código | confere cada campo no diretório pelo MCP (`consultar_time`, `consultar_colaborador` no desligamento), deriva o e-mail pela regra 3 e decide: completo ou faltando. No time e no nível, o termo citado pelo RH tem precedência sobre o id do modelo: um id que não bate com o termo citado vira pergunta (o cargo não muda acesso) | o modelo pode errar ou inventar; a conferência é determinística e diz ao RH o que não existe ("O time Jurídico não existe no diretório…") |
 | `perguntar_rh` | código com `RequestInput` | pausa o pedido com a pergunta; retomado, junta a resposta à conversa e volta ao agente | o pedido para sem criar nada até a resposta, e a pausa sobrevive ao reinício |
 | `calcular_acessos` | código | aplica `dados/politica.json` ao time e ao nível (admissão) ou lista onde procurar a pessoa (desligamento) e roteia | a garantia 1: a lista de acessos sai da política, em código |
 | `provisionar_email`, `_github`, `_chat`, `_nuvem` | código | cada um garante os acessos comuns do seu sistema com operações idempotentes e repetição | a garantia 4: os quatro em paralelo; a garantia 3: cada sistema trata repetição do seu jeito |
@@ -196,15 +196,15 @@ A resposta do gestor volta à mesma sessão como `FunctionResponse`, só para a 
 recebe `409`:
 
 ```python
-        pendencia = registro.pendencia
-        if pendencia is None or pendencia.id != pendencia_id:
-            raise PendenciaInexistente(pendencia_id)
-        ...
-        parte = types.Part(
-            function_response=types.FunctionResponse(
-                id=pendencia_id, name=FUNCAO_PAUSA, response=conteudo
+            pendencia = registro.pendencia
+            if pendencia is None or pendencia.id != pendencia_id:
+                raise PendenciaInexistente(pendencia_id)
+            ...
+            parte = types.Part(
+                function_response=types.FunctionResponse(
+                    id=pendencia_id, name=FUNCAO_PAUSA, response=conteudo
+                )
             )
-        )
 ```
 
 A espera sobrevive ao reinício porque as sessões ficam em SQLite e a aplicação é retomável
