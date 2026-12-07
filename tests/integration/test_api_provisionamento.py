@@ -16,6 +16,7 @@ from itertools import combinations
 from typing import Any
 
 import httpx
+from google.genai import errors
 
 from esteira.sistemas import ClienteSistemas
 from tests.integration.conftest import URL_SISTEMAS, ModeloFalso
@@ -278,3 +279,33 @@ def test_beatriz_ganha_os_comuns_e_nenhum_sensivel_sem_o_gestor(
         if e["etapa"] == "acessos_calculados"
     ]
     assert calculados == [["github:infraestrutura", "nuvem:deploy-producao"]]
+
+
+def test_erro_5xx_do_gemini_e_repetido_e_a_admissao_da_carla_conclui(
+    abrir_api: Callable[..., Any],
+) -> None:
+    modelo = ModeloFalso(
+        respostas=LEITURAS_F04,
+        erros=[errors.ServerError(503, {"error": {"message": "overloaded"}})],
+    )
+    api = abrir_api(modelo=modelo)
+
+    resposta = abrir_pedido(api, TEXTO_CARLA)
+
+    corpo = resposta.json()
+    assert (resposta.status_code, corpo["situacao"]) == (201, "concluido")
+    assert (len(modelo.chamadas), modelo.erros) == (2, [])
+
+
+def test_erro_429_do_gemini_nao_e_repetido_e_o_pedido_falha(
+    abrir_api: Callable[..., Any],
+) -> None:
+    modelo = ModeloFalso(
+        respostas=LEITURAS_F04,
+        erros=[errors.ClientError(429, {"error": {"message": "RESOURCE_EXHAUSTED"}})],
+    )
+    api = abrir_api(modelo=modelo)
+
+    resposta = abrir_pedido(api, TEXTO_CARLA)
+
+    assert (resposta.json()["situacao"], len(modelo.chamadas)) == ("falhou", 1)

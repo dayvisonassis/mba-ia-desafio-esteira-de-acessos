@@ -65,3 +65,15 @@ Escrito no protocolo do `unit-test-writer` (modo autônomo), despachado pelo `im
 | leitura — vermelho (E4) | mesmo comando, expectativas invertidas | 17 | 17 falharam na asserção |
 | leitura — restaurado | mesmo comando | 17 | 17 passaram |
 | suíte | `uv run python scripts/run_gate.py unit` | 55 | 55 passaram |
+
+## Correção (revisão final)
+
+Testes novos ou alterados pela onda de correções da revisão final; cada um foi invertido (vermelho na própria asserção), restaurado e rodado de novo (verde).
+
+| Teste | Correção | Vermelho (inversão) | Restaurado |
+|---|---|---|---|
+| `test_conferir_id_de_time_que_nao_bate_com_o_termo_citado_vira_pergunta` | I1 | falta esperada com `citado="X"`: falhou | verde |
+| `test_conferir_termo_citado_manda_sobre_o_id_escolhido_pelo_modelo` | I1 | `risco` no lugar de `dados`: falhou | verde |
+| `test_conferir_id_do_modelo_vale_quando_o_termo_citado_o_contem_como_palavra` | I1 | `risco` no lugar de `dados`: falhou | verde |
+| `test_conferir_id_de_nivel_que_nao_bate_com_o_termo_citado_vira_pergunta` | I1 | `citado="Y"`: falhou | verde |
+| `test_conferir_reconhece_o_nivel_pelo_termo_citado_sem_o_id (4 casos)` | I1 | `esperado + "x"`: 4 falharam | verde |

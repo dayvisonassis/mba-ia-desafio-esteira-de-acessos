@@ -167,7 +167,13 @@ def test_desligamento_com_sistema_fora_do_ar_alem_do_limite_falha_com_os_parciai
     ultima = trilha(api, corpo["pedido_id"])[-1]
     assert (ultima["etapa"], ultima["detalhe"]) == (
         "pedido_falhou",
-        {"erro": "FalhaDeSistema", "mensagem": "chat:geral: sem sucesso depois de 3 tentativas"},
+        {
+            "erro": "FalhaDeSistema",
+            "mensagem": "; ".join(
+                f"chat:{canal}: sem sucesso depois de 3 tentativas"
+                for canal in ("geral", "avisos", "pagamentos")
+            ),
+        },
     )
 
 

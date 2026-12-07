@@ -159,7 +159,9 @@ solução: nenhuma skill escreve ali, e nenhum gate o roda.
     cliente real com a espera da repetição reduzida (`sistemas_de_teste()`: 0,01 s, teto 0,05 s);
   - `ModeloFalso` (classe do `conftest.py`, F02): dublê do Gemini. `ModeloFalso(respostas=[(trecho,
     saída)])` devolve, em JSON, a saída da última entrada cujo trecho aparece no texto enviado ao
-    modelo; `.chamadas` guarda cada texto recebido. Importado por
+    modelo; `.chamadas` guarda cada texto recebido; `erros=[exceção, ...]` (opcional) faz as
+    primeiras chamadas lançarem essas exceções, uma por chamada (por exemplo, um `ServerError`
+    503 do google-genai, para provar a repetição do leitor). Importado por
     `from tests.integration.conftest import ModeloFalso`.
 - Autenticação: não há (fora de escopo no enunciado).
 

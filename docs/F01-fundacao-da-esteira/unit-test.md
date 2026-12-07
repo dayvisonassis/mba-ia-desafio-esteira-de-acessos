@@ -104,3 +104,15 @@ Escrito pelo `unit-test-writer` (modo autônomo), despachado pelo `implement-fea
 | 3 — vermelho (E4) | mesmo comando, com cada expectativa invertida | 6 | 6 falharam na asserção | 0,98 s |
 | 3 — restaurado | mesmo comando, arquivo restaurado da cópia fora do repositório | 6 | 6 passaram | 0,75 s |
 | suíte | `uv run python scripts/run_gate.py unit` | 27 | 27 passaram | 0,65 s (sessão) |
+
+## Correção (revisão final)
+
+Testes novos ou alterados pela onda de correções da revisão final; cada um foi invertido (vermelho na própria asserção), restaurado e rodado de novo (verde).
+
+| Teste | Correção | Vermelho (inversão) | Restaurado |
+|---|---|---|---|
+| `test_carregar_configuracao_sem_argumento_procura_o_env_na_raiz_do_projeto` | M5 | `outra` esperado: falhou | verde |
+| `test_carregar_configuracao_sem_argumento_le_o_env_da_pasta_atual` | M5 | `outra` esperado: falhou | verde |
+| `test_carregar_configuracao_mantem_a_pasta_de_dados_absoluta` | M5 | `tmp_path / "x"`: falhou | verde |
+| `test_carregar_configuracao_sem_env_em_lugar_nenhum_recusa` | M5 | sem inversão própria: a recusa já é coberta pelos testes de chave ausente | verde |
+| `testes de padrão e de `main` (`test_config.py`, `test_principal.py`)` | M5; pasta de dados passa a `RAIZ_PROJETO / "var"` | expectativa ajustada, não nova | verde |

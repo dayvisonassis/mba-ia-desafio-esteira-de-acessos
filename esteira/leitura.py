@@ -7,6 +7,7 @@ diretório pelo MCP e devolve o pedido conferido ou as faltas, com a pergunta ao
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from typing import Literal
 
@@ -109,13 +110,15 @@ async def instrucao_do_leitor(contexto: ReadonlyContext) -> str:
 
 
 def criar_leitor(modelo: str | BaseLlm) -> Agent:
-    """O agente leitor; uma saída fora do esquema é repetida uma vez."""
+    """O agente leitor; saída fora do esquema e erro 5xx do Gemini são repetidos (429 não)."""
     return Agent(
         name="leitor_pedido",
         model=modelo,
         instruction=instrucao_do_leitor,
         output_schema=PedidoLido,
-        retry_config=RetryConfig(max_attempts=2, initial_delay=0.5, exceptions=["ValidationError"]),
+        retry_config=RetryConfig(
+            max_attempts=3, initial_delay=1.0, exceptions=["ValidationError", "ServerError"]
+        ),
     )
 
 
@@ -124,13 +127,29 @@ def _normalizar(texto: str) -> str:
     return "".join(c for c in sem_acentos if not unicodedata.combining(c))
 
 
+def _contem_palavra(texto: str, termo: str) -> bool:
+    """O `termo` aparece em `texto` como palavra inteira (ambos já normalizados)."""
+    return re.search(rf"\b{re.escape(termo)}\b", texto) is not None
+
+
+def _coerente(citado: str, time: TimeDiretorio) -> bool:
+    """O termo citado pelo RH contém, como palavra inteira, o id ou o nome do time."""
+    texto = _normalizar(citado)
+    return any(_contem_palavra(texto, _normalizar(forma)) for forma in (time.id, time.nome))
+
+
 async def _conferir_time(lido: PedidoLido, diretorio: ClienteDiretorio) -> TimeDiretorio | Falta:
-    candidatos = [c for c in (lido.time, lido.time_citado) if c and c.strip()]
-    for candidato in dict.fromkeys(candidatos):
-        achado = await diretorio.consultar_time(candidato)
+    """O termo citado pelo RH manda; um id do modelo que não bate com ele é chute."""
+    citado = (lido.time_citado or "").strip()
+    if citado:
+        achado = await diretorio.consultar_time(citado)
         if achado is not None:
             return achado
-    return Falta(campo="time", citado=lido.time_citado or lido.time)
+    if lido.time and lido.time.strip():
+        achado = await diretorio.consultar_time(lido.time)
+        if achado is not None and (not citado or _coerente(citado, achado)):
+            return achado
+    return Falta(campo="time", citado=citado or lido.time)
 
 
 def _conferir_cargo(lido: PedidoLido, catalogo: Catalogo) -> str | Falta:
@@ -143,14 +162,31 @@ def _conferir_cargo(lido: PedidoLido, catalogo: Catalogo) -> str | Falta:
     return Falta(campo="cargo", citado=lido.cargo_citado or lido.cargo)
 
 
+ABREVIACOES_DE_NIVEL = {"junior": ["jr"], "pleno": ["pl"], "senior": ["sr"]}
+
+
+def _formas_do_nivel(nivel: str) -> list[str]:
+    """As formas que reconhecem o nível num termo: o id, o feminino e as abreviações."""
+    id_ = _normalizar(nivel)
+    formas = [id_]
+    if id_.endswith("o"):
+        formas.append(id_[:-1] + "a")
+    return formas + ABREVIACOES_DE_NIVEL.get(id_, [])
+
+
 def _conferir_nivel(lido: PedidoLido, catalogo: Catalogo) -> str | Falta:
-    for candidato in (lido.nivel, lido.nivel_citado):
-        if not candidato:
-            continue
+    """O termo citado pelo RH manda; um id do modelo que não bate com ele é chute."""
+    if lido.nivel_citado and lido.nivel_citado.strip():
+        texto = _normalizar(lido.nivel_citado)
         for nivel in catalogo.niveis:
-            if _normalizar(candidato) == _normalizar(nivel):
+            if any(_contem_palavra(texto, forma) for forma in _formas_do_nivel(nivel)):
                 return nivel
-    return Falta(campo="nivel", citado=lido.nivel_citado or lido.nivel)
+        return Falta(campo="nivel", citado=lido.nivel_citado)
+    if lido.nivel:
+        for nivel in catalogo.niveis:
+            if _normalizar(lido.nivel) == _normalizar(nivel):
+                return nivel
+    return Falta(campo="nivel", citado=lido.nivel)
 
 
 async def conferir(

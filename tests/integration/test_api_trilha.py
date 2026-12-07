@@ -66,6 +66,9 @@ def chave(entrada: dict[str, Any]) -> tuple[Any, ...]:
     detalhe = entrada["detalhe"]
     if entrada["etapa"] == "chamada_sistema":
         return ("chamada_sistema", detalhe["acesso"], detalhe["operacao"], detalhe["tentativa"])
+    if entrada["etapa"] == "diretorio_consultado":
+        # a conferência acontece a cada rodada; o conteúdo distingue uma rodada da outra
+        return ("diretorio_consultado", json.dumps(detalhe, sort_keys=True))
     return (entrada["etapa"], detalhe.get("pendencia_id", detalhe.get("consulta")))
 
 
@@ -165,8 +168,10 @@ def test_trilha_do_rodrigo_traz_perguntas_e_respostas_em_ordem(
     assert etapas(sem_chamadas(entradas)) == [
         "pedido_recebido",
         "diretorio_consultado",
+        "diretorio_consultado",
         "pergunta_rh",
         "resposta_rh",
+        "diretorio_consultado",
         "pergunta_rh",
         "resposta_rh",
         "diretorio_consultado",
@@ -174,6 +179,29 @@ def test_trilha_do_rodrigo_traz_perguntas_e_respostas_em_ordem(
         "acessos_calculados",
         "pedido_concluido",
     ]
+    conferencias = [d for d in detalhes(entradas, "diretorio_consultado") if "faltas" in d]
+    assert [(d["lido"], d["faltas"]) for d in conferencias] == [
+        (
+            {
+                "tipo": "admissao",
+                "pessoa": "Rodrigo Salles",
+                "cargo": "analista-de-produto",
+                "nivel": "pleno",
+            },
+            [{"campo": "time", "citado": None}],
+        ),
+        (
+            {
+                "tipo": "admissao",
+                "pessoa": "Rodrigo Salles",
+                "time_citado": "Jurídico",
+                "cargo": "analista-de-produto",
+                "nivel": "pleno",
+            },
+            [{"campo": "time", "citado": "Jurídico"}],
+        ),
+    ]
+    assert {d["consulta"] for d in conferencias} == {"conferencia"}
     primeira, segunda = aberto["pendencia"], juridico["pendencia"]
     assert detalhes(entradas, "pergunta_rh") == [
         {"pendencia_id": primeira["id"], "mensagem": primeira["mensagem"]},

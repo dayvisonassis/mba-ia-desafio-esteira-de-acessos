@@ -8,7 +8,12 @@ from typing import Any
 import pytest
 
 from esteira import config
-from esteira.config import Configuracao, ConfiguracaoInvalida, carregar_configuracao
+from esteira.config import (
+    RAIZ_PROJETO,
+    Configuracao,
+    ConfiguracaoInvalida,
+    carregar_configuracao,
+)
 
 VARIAVEIS = (
     "GOOGLE_API_KEY",
@@ -32,7 +37,9 @@ class ArquivoFalso:
 @pytest.fixture(autouse=True)
 def ambiente_limpo(monkeypatch: pytest.MonkeyPatch) -> None:
     for nome in VARIAVEIS:
-        monkeypatch.delenv(nome, raising=False)
+        # setenv antes de delenv: o desfazer remove o que `load_dotenv` puser no ambiente
+        monkeypatch.setenv(nome, "")
+        monkeypatch.delenv(nome)
 
 
 def test_carregar_configuracao_aplica_os_padroes_quando_so_a_chave_existe(
@@ -47,7 +54,7 @@ def test_carregar_configuracao_aplica_os_padroes_quando_so_a_chave_existe(
         modelo="gemini-3.1-flash-lite",
         url_sistemas="http://127.0.0.1:8100",
         url_diretorio="http://127.0.0.1:8765/mcp",
-        dir_dados=Path("var"),
+        dir_dados=RAIZ_PROJETO / "var",
         host="127.0.0.1",
         porta=8000,
     )
@@ -71,7 +78,7 @@ def test_carregar_configuracao_usa_cada_variavel_definida(monkeypatch: pytest.Mo
         "gemini-3.5-flash-lite",
         "http://sistemas.exemplo:9100",
         "http://diretorio.exemplo:9765/mcp",
-        Path("dados-locais"),
+        RAIZ_PROJETO / "dados-locais",
     )
 
 
@@ -84,7 +91,10 @@ def test_carregar_configuracao_volta_ao_padrao_quando_a_variavel_esta_vazia(
 
     resultado = carregar_configuracao(arquivo_env=None)
 
-    assert (resultado.modelo, resultado.dir_dados) == ("gemini-3.1-flash-lite", Path("var"))
+    assert (resultado.modelo, resultado.dir_dados) == (
+        "gemini-3.1-flash-lite",
+        RAIZ_PROJETO / "var",
+    )
 
 
 def test_carregar_configuracao_remove_espacos_em_volta_da_chave(
@@ -163,3 +173,45 @@ def test_configuracao_monta_os_caminhos_dos_bancos_na_pasta_de_dados() -> None:
         Path("base") / "esteira.db",
         Path("base") / "adk-sessoes.db",
     )
+
+
+def test_carregar_configuracao_mantem_a_pasta_de_dados_absoluta(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("GOOGLE_API_KEY", "chave-de-teste")
+    monkeypatch.setenv("ESTEIRA_DIR_DADOS", str(tmp_path))
+
+    assert carregar_configuracao(arquivo_env=None).dir_dados == tmp_path
+
+
+def test_carregar_configuracao_sem_argumento_le_o_env_da_pasta_atual(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / ".env").write_text("GOOGLE_API_KEY=chave-da-pasta-atual\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert carregar_configuracao().chave_api == "chave-da-pasta-atual"
+
+
+def test_carregar_configuracao_sem_argumento_procura_o_env_na_raiz_do_projeto(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    raiz = tmp_path / "raiz"
+    subpasta = tmp_path / "outra-pasta"
+    raiz.mkdir()
+    subpasta.mkdir()
+    (raiz / ".env").write_text("GOOGLE_API_KEY=chave-da-raiz\n", encoding="utf-8")
+    monkeypatch.setattr(config, "RAIZ_PROJETO", raiz)
+    monkeypatch.chdir(subpasta)
+
+    assert carregar_configuracao().chave_api == "chave-da-raiz"
+
+
+def test_carregar_configuracao_sem_env_em_lugar_nenhum_recusa(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(config, "RAIZ_PROJETO", tmp_path / "raiz")
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(ConfiguracaoInvalida, match="GOOGLE_API_KEY"):
+        carregar_configuracao()

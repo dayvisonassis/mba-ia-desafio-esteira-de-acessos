@@ -70,7 +70,7 @@ graph TD
 | `receber` | código | guarda o texto original e abre a conversa com o RH | o texto volta ao agente a cada resposta do RH |
 | `consultar_diretorio` | código | lê pelo servidor MCP os times (com o gestor), cargos e níveis válidos (`listar_times`, `listar_cargos`) | o diretório só é consultado pelo MCP; os ids válidos vão para a instrução do agente |
 | `leitor_pedido` | **agente** (`LlmAgent` com `output_schema`) | transforma o texto em `tipo`, `pessoa`, `time`, `cargo`, `nivel` (ids do diretório ou `null`) | é a única parte que precisa de linguagem natural; o esquema de saída não tem campo de acesso, então o modelo não tem como escolher acesso |
-| `conferir_pedido` | código | confere cada campo no diretório pelo MCP (`consultar_time`, `consultar_colaborador` no desligamento), deriva o e-mail pela regra 3 e decide: completo ou faltando | o modelo pode errar ou inventar; a conferência é determinística e diz ao RH o que não existe ("O time Jurídico não existe no diretório…") |
+| `conferir_pedido` | código | confere cada campo no diretório pelo MCP (`consultar_time`, `consultar_colaborador` no desligamento), deriva o e-mail pela regra 3 e decide: completo ou faltando. O termo citado pelo RH tem precedência sobre o id do modelo: um id que não bate com o termo citado vira pergunta | o modelo pode errar ou inventar; a conferência é determinística e diz ao RH o que não existe ("O time Jurídico não existe no diretório…") |
 | `perguntar_rh` | código com `RequestInput` | pausa o pedido com a pergunta; retomado, junta a resposta à conversa e volta ao agente | o pedido para sem criar nada até a resposta, e a pausa sobrevive ao reinício |
 | `calcular_acessos` | código | aplica `dados/politica.json` ao time e ao nível (admissão) ou lista onde procurar a pessoa (desligamento) e roteia | a garantia 1: a lista de acessos sai da política, em código |
 | `provisionar_email`, `_github`, `_chat`, `_nuvem` | código | cada um garante os acessos comuns do seu sistema com operações idempotentes e repetição | a garantia 4: os quatro em paralelo; a garantia 3: cada sistema trata repetição do seu jeito |
@@ -137,7 +137,7 @@ def calcular_acessos(politica: Politica, *, email: str, time: str, nivel: str) -
     )
 ```
 
-O nó `calcular_acessos` ([esteira/fluxo.py](esteira/fluxo.py#L176-L181)) chama essa função com o
+O nó `calcular_acessos` ([esteira/fluxo.py](esteira/fluxo.py#L183-L188)) chama essa função com o
 pedido já conferido:
 
 ```python
@@ -150,7 +150,7 @@ pedido já conferido:
 ```
 
 **Por que não depende do modelo.** O agente devolve só os campos do pedido
-([esteira/leitura.py](esteira/leitura.py#L26-L42)) — não existe campo de acesso no esquema de saída:
+([esteira/leitura.py](esteira/leitura.py#L27-L43)) — não existe campo de acesso no esquema de saída:
 
 ```python
 class PedidoLido(BaseModel):
@@ -168,7 +168,7 @@ E o time e o nível só chegam à política depois de conferidos no diretório p
 ### Garantia 2: nada sensível sem o gestor
 
 Os sensíveis ficam num quinto ramo, paralelo aos quatro sistemas, que pausa com `RequestInput` e só
-cria os acessos depois de `{"aprovado": true}` ([esteira/fluxo.py](esteira/fluxo.py#L229-L263)):
+cria os acessos depois de `{"aprovado": true}` ([esteira/fluxo.py](esteira/fluxo.py#L237-L271)):
 
 ```python
     @node(rerun_on_resume=True)
@@ -192,7 +192,7 @@ cria os acessos depois de `{"aprovado": true}` ([esteira/fluxo.py](esteira/fluxo
 ```
 
 A resposta do gestor volta à mesma sessão como `FunctionResponse`, só para a pendência aberta
-([esteira/execucao.py](esteira/execucao.py#L184-L206)); uma resposta repetida ou de outra pendência
+([esteira/execucao.py](esteira/execucao.py#L186-L214)); uma resposta repetida ou de outra pendência
 recebe `409`:
 
 ```python
@@ -225,7 +225,7 @@ três coisas, e um sensível só é criado no caminho em que `aprovado` é o boo
 
 Cada sistema trata a chamada repetida de um jeito, e cada operação respeita o seu. No chat, a cada
 tentativa a esteira lê o canal e só escreve se a pessoa não está lá, com uma chave de idempotência
-determinística ([esteira/sistemas.py](esteira/sistemas.py#L185-L218)):
+determinística ([esteira/sistemas.py](esteira/sistemas.py#L186-L219)):
 
 ```python
             registros = leitura.corpo.get("registros") or []
@@ -236,7 +236,7 @@ determinística ([esteira/sistemas.py](esteira/sistemas.py#L185-L218)):
 ```
 
 Na nuvem, que não tem chave de idempotência e no modo `grava_e_falha` já gravou quando responde `504`,
-a esteira lê as atribuições antes de **cada** tentativa ([esteira/sistemas.py](esteira/sistemas.py#L220-L253)):
+a esteira lê as atribuições antes de **cada** tentativa ([esteira/sistemas.py](esteira/sistemas.py#L221-L254)):
 
 ```python
             atribuicoes = leitura.corpo.get("atribuicoes") or []
@@ -249,8 +249,10 @@ a esteira lê as atribuições antes de **cada** tentativa ([esteira/sistemas.py
 
 No e-mail, `201` e `409` (a conta já existe) contam como sucesso; no GitHub, o `PUT` é idempotente por
 natureza. A repetição diante de `5xx`, tempo esgotado ou conexão recusada tem espera exponencial
-(0,5 s dobrando até 4 s; até 8 tentativas na admissão, 15 no desligamento) e uma escrita só se repete
-depois de a leitura confirmar que o efeito não existe ([esteira/sistemas.py](esteira/sistemas.py#L387-L403)):
+(0,5 s dobrando até 4 s; até 8 tentativas na admissão, 15 no desligamento). No chat e na nuvem, uma
+escrita só se repete depois de a leitura confirmar que o efeito não existe; e-mail e GitHub repetem a
+própria escrita, que é segura pela semântica deles (`409` e `PUT`)
+([esteira/sistemas.py](esteira/sistemas.py#L394-L410)):
 
 ```python
             for tentativa in range(1, limite + 1):
@@ -269,7 +271,7 @@ cada sistema; o modelo não chama os sistemas. Nenhuma chamada do registro da Ni
 ### Garantia 4: os quatro sistemas em paralelo
 
 A rota `admissao` abre uma tupla de ramos — um por sistema, mais o da aprovação — unidos por um
-`JoinNode` ([esteira/fluxo.py](esteira/fluxo.py#L360-L380)):
+`JoinNode` ([esteira/fluxo.py](esteira/fluxo.py#L368-L388)):
 
 ```python
     ramos = (
@@ -312,7 +314,7 @@ e canais que aparecem na política, inclusive os sensíveis ([esteira/politica.p
 ```
 
 Na nuvem, lê as atribuições **da pessoa** e remove cada uma pelo id
-([esteira/sistemas.py](esteira/sistemas.py#L338-L360)):
+([esteira/sistemas.py](esteira/sistemas.py#L339-L369)):
 
 ```python
             atribuicoes = leitura.corpo.get("atribuicoes") or []
@@ -320,7 +322,7 @@ Na nuvem, lê as atribuições **da pessoa** e remove cada uma pelo id
 ```
 
 E cada remoção insiste enquanto o sistema estiver fora do ar, contando `404` como sucesso
-([esteira/sistemas.py](esteira/sistemas.py#L255-L275)):
+([esteira/sistemas.py](esteira/sistemas.py#L256-L276)):
 
 ```python
             if resposta.status == 204:
@@ -379,6 +381,10 @@ uv run esteira-api         # terminal 3: a esteira em http://localhost:8000
 
 Para parar a API, Ctrl+C. Ao subir de novo com o mesmo comando, os pedidos que esperavam resposta
 continuam de onde pararam.
+
+Um pedido que termina em `falhou` (um sistema ficou fora do ar além do limite de tentativas) se
+resolve abrindo o mesmo pedido de novo. É seguro, porque as operações são idempotentes: o que já
+existe não é criado de novo e o que já saiu não é removido de novo.
 
 ### Usar a API
 

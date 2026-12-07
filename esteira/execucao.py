@@ -11,6 +11,7 @@ sistema, F04).
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -171,6 +172,7 @@ class Esteira:
         self._runner = runner
         self._sessoes = sessoes
         self._trilha = trilha
+        self._travas: dict[str, asyncio.Lock] = {}
 
     async def abrir_pedido(self, texto: str) -> RegistroPedido:
         """Grava o pedido, abre a sessão e roda o workflow até concluir ou pausar."""
@@ -184,26 +186,32 @@ class Esteira:
     async def responder(
         self, pedido_id: str, pendencia_id: str, resposta: dict[str, Any]
     ) -> RegistroPedido:
-        """Devolve a resposta humana à pausa pendente e continua o workflow."""
-        registro = self._armazenamento.obter_pedido(pedido_id)
-        if registro is None:
-            raise PedidoInexistente(pedido_id)
-        pendencia = registro.pendencia
-        if pendencia is None or pendencia.id != pendencia_id:
-            raise PendenciaInexistente(pendencia_id)
-        formato = FORMATOS_DE_RESPOSTA.get(pendencia.tipo)
-        if formato is None:
-            raise PendenciaInexistente(pendencia_id)
-        try:
-            conteudo = formato.model_validate(resposta).model_dump()
-        except ValidationError as erro:
-            raise RespostaInvalida(erro.errors(include_url=False)) from erro
-        parte = types.Part(
-            function_response=types.FunctionResponse(
-                id=pendencia_id, name=FUNCAO_PAUSA, response=conteudo
+        """Devolve a resposta humana à pausa pendente e continua o workflow.
+
+        Uma trava por pedido serializa as respostas: a pendência é relida dentro da trava, então
+        uma segunda resposta simultânea à mesma pendência a encontra respondida e recebe o `409`.
+        """
+        trava = self._travas.setdefault(pedido_id, asyncio.Lock())
+        async with trava:
+            registro = self._armazenamento.obter_pedido(pedido_id)
+            if registro is None:
+                raise PedidoInexistente(pedido_id)
+            pendencia = registro.pendencia
+            if pendencia is None or pendencia.id != pendencia_id:
+                raise PendenciaInexistente(pendencia_id)
+            formato = FORMATOS_DE_RESPOSTA.get(pendencia.tipo)
+            if formato is None:
+                raise PendenciaInexistente(pendencia_id)
+            try:
+                conteudo = formato.model_validate(resposta).model_dump()
+            except ValidationError as erro:
+                raise RespostaInvalida(erro.errors(include_url=False)) from erro
+            parte = types.Part(
+                function_response=types.FunctionResponse(
+                    id=pendencia_id, name=FUNCAO_PAUSA, response=conteudo
+                )
             )
-        )
-        return await self._executar(registro, types.Content(role="user", parts=[parte]))
+            return await self._executar(registro, types.Content(role="user", parts=[parte]))
 
     async def _executar(self, registro: RegistroPedido, mensagem: types.Content) -> RegistroPedido:
         erro: BaseException | None = None

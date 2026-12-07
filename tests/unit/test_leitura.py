@@ -5,6 +5,8 @@ from __future__ import annotations
 import unicodedata
 from types import SimpleNamespace
 
+import pytest
+
 from esteira.diretorio import Catalogo, Colaborador, TimeDiretorio
 from esteira.leitura import (
     Falta,
@@ -169,6 +171,61 @@ async def test_conferir_acha_o_time_pelo_termo_citado_quando_o_id_veio_nulo() ->
     assert (resultado.conferido.time, resultado.conferido.gestor) == ("dados", CAIO)  # type: ignore[union-attr]
 
 
+async def test_conferir_id_de_time_que_nao_bate_com_o_termo_citado_vira_pergunta() -> None:
+    resultado = await conferir(
+        lido(
+            tipo="admissao",
+            pessoa="Rodrigo Salles",
+            time="risco",
+            time_citado="Jurídico",
+            cargo="analista-de-produto",
+            nivel="pleno",
+        ),
+        CATALOGO,
+        DiretorioFalso(),
+    )
+
+    assert (resultado.conferido, resultado.faltas, resultado.pergunta) == (
+        None,
+        [Falta(campo="time", citado="Jurídico")],
+        f"O time Jurídico não existe no diretório. Qual é o time de Rodrigo Salles? {TIMES}",
+    )
+
+
+async def test_conferir_termo_citado_manda_sobre_o_id_escolhido_pelo_modelo() -> None:
+    resultado = await conferir(
+        lido(
+            tipo="admissao",
+            pessoa="Rodrigo Salles",
+            time="risco",
+            time_citado="Dados",
+            cargo="analista-de-produto",
+            nivel="pleno",
+        ),
+        CATALOGO,
+        DiretorioFalso(),
+    )
+
+    assert (resultado.conferido.time, resultado.conferido.gestor) == ("dados", CAIO)  # type: ignore[union-attr]
+
+
+async def test_conferir_id_do_modelo_vale_quando_o_termo_citado_o_contem_como_palavra() -> None:
+    resultado = await conferir(
+        lido(
+            tipo="admissao",
+            pessoa="Rodrigo Salles",
+            time="dados",
+            time_citado="time de Dados",
+            cargo="analista-de-produto",
+            nivel="pleno",
+        ),
+        CATALOGO,
+        DiretorioFalso(),
+    )
+
+    assert resultado.conferido.time == "dados"  # type: ignore[union-attr]
+
+
 async def test_conferir_cargo_inexistente_pergunta_o_cargo_com_as_opcoes() -> None:
     resultado = await conferir(
         lido(
@@ -198,6 +255,48 @@ async def test_conferir_reconhece_o_nivel_citado_com_acento() -> None:
     )
 
     assert resultado.conferido.nivel == "senior"  # type: ignore[union-attr]
+
+
+async def test_conferir_id_de_nivel_que_nao_bate_com_o_termo_citado_vira_pergunta() -> None:
+    resultado = await conferir(
+        lido(
+            tipo="admissao",
+            pessoa="Ana Souza",
+            time="dados",
+            cargo="analista-de-produto",
+            nivel="junior",
+            nivel_citado="estagiário",
+        ),
+        CATALOGO,
+        DiretorioFalso(),
+    )
+
+    assert (resultado.conferido, resultado.faltas) == (
+        None,
+        [Falta(campo="nivel", citado="estagiário")],
+    )
+
+
+@pytest.mark.parametrize(
+    ("citado", "esperado"),
+    [("Sr.", "senior"), ("plena", "pleno"), ("engenheira plena", "pleno"), ("Jr", "junior")],
+)
+async def test_conferir_reconhece_o_nivel_pelo_termo_citado_sem_o_id(
+    citado: str, esperado: str
+) -> None:
+    resultado = await conferir(
+        lido(
+            tipo="admissao",
+            pessoa="Ana Souza",
+            time="dados",
+            cargo="analista-de-produto",
+            nivel_citado=citado,
+        ),
+        CATALOGO,
+        DiretorioFalso(),
+    )
+
+    assert resultado.conferido.nivel == esperado  # type: ignore[union-attr]
 
 
 async def test_conferir_nivel_inexistente_pergunta_o_nivel() -> None:

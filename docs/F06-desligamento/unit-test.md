@@ -36,3 +36,11 @@ Escrito no protocolo do `unit-test-writer` (modo autônomo), despachado pelo `im
 | política + cliente (40; 12 novos) | `uv run python -m pytest tests/unit/test_politica.py tests/unit/test_sistemas.py -q --import-mode=importlib -o asyncio_mode=auto -o pythonpath=. -p no:cacheprovider` | 40 | 40 passaram (0,3 s) |
 | idem + integração do cliente — vermelho (E4/E5) | expectativas invertidas | 50 | 50 falharam na própria asserção |
 | idem — restaurado | mesmo comando | 50 | 50 passaram |
+
+## Correção (revisão final)
+
+Testes novos ou alterados pela onda de correções da revisão final; cada um foi invertido (vermelho na própria asserção), restaurado e rodado de novo (verde).
+
+| Teste | Correção | Vermelho (inversão) | Restaurado |
+|---|---|---|---|
+| `test_revogar_nuvem_tenta_todas_e_leva_as_removidas_na_falha` | M1; `FalhaDeSistema.parciais` | `nao_existia` no lugar de `removido`: falhou | verde |

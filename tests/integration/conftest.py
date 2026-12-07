@@ -115,11 +115,14 @@ class ModeloFalso(BaseLlm):
     `respostas` é uma lista de `(trecho, saída)`; vale a última entrada cujo trecho aparece no
     texto enviado ao modelo (o pedido original seguido das perguntas e respostas). Sem entrada que
     combine, o modelo falha, e o pedido vai a `falhou`. `chamadas` guarda cada texto recebido.
+    `erros` é opcional: as exceções que as primeiras chamadas lançam, uma por chamada, antes de o
+    modelo passar a responder (por exemplo, um `ServerError` 503 do google-genai).
     """
 
     model: str = "modelo-falso"
     respostas: list[tuple[str, dict[str, Any]]] = Field(default_factory=list)
     chamadas: list[str] = Field(default_factory=list)
+    erros: list[Any] = Field(default_factory=list)
 
     async def generate_content_async(
         self, llm_request: LlmRequest, stream: bool = False
@@ -131,6 +134,8 @@ class ModeloFalso(BaseLlm):
             if parte.text
         )
         self.chamadas.append(texto)
+        if self.erros:
+            raise self.erros.pop(0)
         saidas = [saida for trecho, saida in self.respostas if trecho in texto]
         if not saidas:
             raise RuntimeError(f"modelo falso sem resposta para: {texto[:80]!r}")

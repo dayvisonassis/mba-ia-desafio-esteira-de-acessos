@@ -59,3 +59,11 @@ pessoa fora do diretório), o MCP real e os sistemas reais no estado inicial.
 | idem — restaurado | mesmo comando | 6 | 6 passaram |
 | leitura e trilha (25) com o desligamento novo | `… tests/integration/test_api_leitura.py tests/integration/test_api_trilha.py …` | 25 | 25 passaram |
 | suíte | `uv run python scripts/run_gate.py integration` | 85 | 85 passaram (173 s) |
+
+## Correção (revisão final)
+
+Testes novos ou alterados pela onda de correções da revisão final; cada um foi invertido (vermelho na própria asserção), restaurado e rodado de novo (verde).
+
+| Teste | Correção | Vermelho (inversão) | Restaurado |
+|---|---|---|---|
+| `test_desligamento_com_sistema_fora_do_ar_alem_do_limite_falha_com_os_parciais` | M1; os três canais do Marcos são tentados e as falhas vêm juntas | só `chat:geral` esperado: falhou | verde |

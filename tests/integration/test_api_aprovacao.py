@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import subprocess
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import httpx
@@ -271,4 +272,23 @@ def test_sensivel_aprovado_que_falha_alem_do_limite_leva_a_falhou(
             "erro": "FalhaDeSistema",
             "mensagem": "github:infraestrutura: sem sucesso depois de 3 tentativas",
         },
+    )
+
+
+def test_duas_respostas_simultaneas_a_mesma_pendencia_dao_200_e_409_sem_duplicar(
+    abrir_api: Callable[..., Any], nimbus: httpx.Client
+) -> None:
+    api = abrir(abrir_api)
+    aberto = abrir_pedido(api, TEXTO_TIAGO).json()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        respostas = list(pool.map(lambda _: decidir(api, aberto, {"aprovado": True}), range(2)))
+
+    assert sorted(r.status_code for r in respostas) == [200, 409]
+    chamadas = nimbus.get("/admin/registro").json()
+    assert [c for c in chamadas if c["efeito"] == "duplicado"] == []
+    final = api.cliente.get(f"/pedidos/{aberto['pedido_id']}").json()
+    assert (final["situacao"], final["acessos"]["criados"]) == (
+        "concluido",
+        [*comuns("tiago.prado@nimbus.dev"), *SENSIVEIS],
     )

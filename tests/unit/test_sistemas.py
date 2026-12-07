@@ -460,6 +460,34 @@ async def test_revogar_nuvem_remove_cada_atribuicao_da_pessoa_pelo_id() -> None:
     )
 
 
+async def test_revogar_nuvem_tenta_todas_e_leva_as_removidas_na_falha() -> None:
+    atribuicoes = r(
+        200,
+        {
+            "atribuicoes": [
+                {"id": "atr-1", "email": MARCOS, "papel": "leitura-basica"},
+                {"id": "atr-2", "email": MARCOS, "papel": "deploy-producao"},
+            ]
+        },
+    )
+    nimbus = Nimbus(
+        {
+            PAPEIS: [atribuicoes],
+            ("DELETE", "/nuvem/papeis/atr-1"): [r(503)],
+            ("DELETE", "/nuvem/papeis/atr-2"): [r(204)],
+        }
+    )
+    sistemas, _ = cliente(nimbus, tentativas_revogacao=2)
+
+    with pytest.raises(FalhaDeSistema, match="nuvem:leitura-basica") as falha:
+        await sistemas.revogar_nuvem(MARCOS, lambda _c: None)
+
+    assert [(p.acesso, p.efeito) for p in falha.value.parciais] == [
+        ("nuvem:deploy-producao", "removido")
+    ]
+    assert len(nimbus.feitos("DELETE", "/nuvem/papeis/atr-2")) == 1
+
+
 async def test_revogar_nuvem_de_quem_nao_tem_atribuicao_nao_escreve() -> None:
     nimbus = Nimbus({PAPEIS: [VAZIO_NUVEM]})
     sistemas, _ = cliente(nimbus)

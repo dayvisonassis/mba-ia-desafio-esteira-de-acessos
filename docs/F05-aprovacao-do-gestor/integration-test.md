@@ -38,3 +38,11 @@ O projeto não declara contador de consultas: nenhum teste de crescimento.
 | idem — vermelho (E5) | expectativas invertidas, menos os auxiliares e a ligação das falhas | 8 | 8 falharam na própria asserção |
 | idem — restaurado | mesmo comando | 8 | 8 passaram |
 | suíte | `uv run python scripts/run_gate.py integration` | 76 | 76 passaram (130 s) |
+
+## Correção (revisão final)
+
+Testes novos ou alterados pela onda de correções da revisão final; cada um foi invertido (vermelho na própria asserção), restaurado e rodado de novo (verde).
+
+| Teste | Correção | Vermelho (inversão) | Restaurado |
+|---|---|---|---|
+| `test_duas_respostas_simultaneas_a_mesma_pendencia_dao_200_e_409_sem_duplicar` | M3; trava por pedido em `Esteira.responder` | `[200, 200]` esperado: falhou (veio 409) | verde |

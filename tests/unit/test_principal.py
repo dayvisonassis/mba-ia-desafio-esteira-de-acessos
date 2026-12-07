@@ -10,7 +10,7 @@ import pytest
 from fastapi import FastAPI
 
 from esteira import principal
-from esteira.config import Configuracao, ConfiguracaoInvalida
+from esteira.config import RAIZ_PROJETO, Configuracao, ConfiguracaoInvalida
 
 MENSAGEM = "Defina GOOGLE_API_KEY no arquivo .env (veja o README, seção Como rodar)"
 CHAVE = "chave-secreta-de-teste-123"
@@ -97,7 +97,8 @@ def test_main_registra_endereco_modelo_urls_e_pasta_de_dados(
 
     assert caplog.messages == [
         "Esteira de acessos em http://localhost:8000 | modelo gemini-3.1-flash-lite"
-        " | sistemas http://127.0.0.1:8100 | diretório http://127.0.0.1:8765/mcp | dados em var"
+        " | sistemas http://127.0.0.1:8100 | diretório http://127.0.0.1:8765/mcp"
+        f" | dados em {RAIZ_PROJETO / 'var'}"
     ]
 
 

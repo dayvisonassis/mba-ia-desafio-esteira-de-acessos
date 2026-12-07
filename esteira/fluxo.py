@@ -129,6 +129,13 @@ def criar_fluxo(
         conferencia = await conferir(node_input, catalogo, diretorio)
         ctx.state["pedido"] = conferencia.pedido.model_dump(mode="json")
         if conferencia.conferido is None:
+            lido = node_input.model_dump(mode="json", exclude_none=True)
+            faltas = [falta.model_dump(mode="json") for falta in conferencia.faltas]
+            trilha.registrar(
+                ctx.session.id,
+                "diretorio_consultado",
+                {"consulta": "conferencia", "lido": lido, "faltas": faltas},
+            )
             saida = {"pergunta": conferencia.pergunta, "interrupcao": str(uuid.uuid4())}
             yield Event(output=saida, actions=EventActions(route="faltando"))
             return
@@ -199,20 +206,21 @@ def criar_fluxo(
 
         criados: list[str] = []
         existentes: list[str] = []
+        falhas: list[str] = []
         for acesso in calculo.comuns_de(sistema):
             try:
                 feito = await sistemas.garantir(acesso, calculo.email, ao_chamar)
             except FalhaDeSistema as erro:
-                ctx.state[f"criados_{sistema}"] = criados
-                return {
-                    "sistema": sistema,
-                    "criados": criados,
-                    "existentes": existentes,
-                    "falha": str(erro),
-                }
+                falhas.append(str(erro))
+                continue
             (criados if feito.efeito == "criado" else existentes).append(feito.acesso)
         ctx.state[f"criados_{sistema}"] = criados
-        return {"sistema": sistema, "criados": criados, "existentes": existentes, "falha": None}
+        return {
+            "sistema": sistema,
+            "criados": criados,
+            "existentes": existentes,
+            "falha": "; ".join(falhas) or None,
+        }
 
     async def provisionar_email(ctx: Context, node_input: dict[str, Any]) -> dict[str, Any]:
         return await provisionar(ctx, node_input, "email")
@@ -281,18 +289,18 @@ def criar_fluxo(
             trilha.registrar(pedido_id, "chamada_sistema", chamada.model_dump(mode="json"))
 
         revogados: list[str] = []
-        falha: str | None = None
+        falhas: list[str] = []
         for passo in passos:
             try:
                 feitas = await passo(ao_chamar)
             except FalhaDeSistema as erro:
-                falha = str(erro)
-                break
+                falhas.append(str(erro))
+                feitas = erro.parciais
             for feita in feitas:
                 if feita.efeito == "removido" and feita.acesso not in revogados:
                     revogados.append(feita.acesso)
         ctx.state[f"revogados_{sistema}"] = revogados
-        return {"sistema": sistema, "revogados": revogados, "falha": falha}
+        return {"sistema": sistema, "revogados": revogados, "falha": "; ".join(falhas) or None}
 
     def uma(operacao: Callable[[AoChamar], Awaitable[Revogacao]]) -> PassoDeRevogacao:
         async def passo(ao_chamar: AoChamar) -> list[Revogacao]:

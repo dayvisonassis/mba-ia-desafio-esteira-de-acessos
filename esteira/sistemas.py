@@ -70,10 +70,11 @@ class Revogacao(BaseModel):
 class FalhaDeSistema(RuntimeError):
     """Um acesso que não pôde ser garantido: limite de tentativas ou resposta definitiva."""
 
-    def __init__(self, acesso: str, motivo: str) -> None:
+    def __init__(self, acesso: str, motivo: str, parciais: list[Revogacao] | None = None) -> None:
         super().__init__(f"{acesso}: {motivo}")
         self.acesso = acesso
         self.motivo = motivo
+        self.parciais: list[Revogacao] = parciais or []
 
 
 AoChamar = Callable[[ChamadaSistema], None]
@@ -353,12 +354,18 @@ class ClienteSistemas:
 
         atribuicoes = await self._com_repeticao(rotulo, ler, self.tentativas_revogacao)
         revogadas: list[Revogacao] = []
+        falhas: list[str] = []
         for atribuicao in atribuicoes:
-            revogadas.append(
-                await self._revogar_atribuicao(
-                    str(atribuicao["id"]), f"nuvem:{atribuicao.get('papel')}", ao_chamar
+            try:
+                revogadas.append(
+                    await self._revogar_atribuicao(
+                        str(atribuicao["id"]), f"nuvem:{atribuicao.get('papel')}", ao_chamar
+                    )
                 )
-            )
+            except FalhaDeSistema as erro:
+                falhas.append(str(erro))
+        if falhas:
+            raise FalhaDeSistema(rotulo, "; ".join(falhas), revogadas)
         return revogadas
 
     async def _revogar_atribuicao(
