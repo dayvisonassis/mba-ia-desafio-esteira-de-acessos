@@ -11,6 +11,7 @@ Escrito no protocolo do `unit-test-writer` (modo autônomo), despachado pelo `im
 | `mascarar` | chave configurada em texto, lista e chave de dicionário | nenhum | cada ocorrência vira `***` | `test_mascarar_troca_a_chave_configurada_em_textos_aninhados` |
 | `mascarar` | trechos `AIza` + 35 e `AQ.` + 44 | nenhum | `***` | `test_mascarar_troca_trechos_no_formato_de_chave_do_google` |
 | `mascarar` | detalhe sem segredo, segredo vazio na lista | nenhum | igual ao recebido | `test_mascarar_deixa_o_resto_como_veio` |
+| `mascarar` | segredos com menos de 8 caracteres; segredo de 8 | nenhum | curtos não mascaram nada; o de 8 vira `***` | `test_mascarar_ignora_segredo_curto_demais_para_ser_chave` |
 | `Trilha.registrar` | detalhe com a chave, chave de entrada dada | `ArmazenamentoFalso` (ponto de troca `RegistroDeEtapas`) | grava mascarado com a chave dada; devolve `True` | `test_registrar_grava_o_detalhe_mascarado_com_a_chave_dada` |
 | `Trilha.registrar` | duas gravações sem chave | idem | duas entradas, chaves diferentes | `test_registrar_sem_chave_usa_uma_chave_nova_a_cada_vez` |
 | `Trilha.registrar` | armazenamento lança `OSError` | `ArmazenamentoQuebrado` | devolve `False`; log com etapa e pedido | `test_registrar_falha_de_gravacao_vai_para_o_log_e_nao_propaga` |
@@ -39,3 +40,20 @@ Escrito no protocolo do `unit-test-writer` (modo autônomo), despachado pelo `im
 | trilha (15) | `uv run python -m pytest tests/unit/test_trilha.py -q --import-mode=importlib -o asyncio_mode=auto -o pythonpath=. -p no:cacheprovider` | 15 | 15 passaram (0,9 s de sessão; teste mais lento 0,01 s) |
 | trilha — vermelho (E4) | mesmo comando, expectativas invertidas | 15 | 15 falharam na asserção |
 | trilha — restaurado | mesmo comando | 15 | 15 passaram |
+| trilha + execução, etapa 2 (5 novos: 1 de `mascarar`, 4 de `causa_do_erro`) | `… tests/unit/test_trilha.py tests/unit/test_execucao.py …` | 20 | 20 passaram (1,2 s de sessão) |
+| idem — vermelho (E4) | expectativas invertidas (`is` → `is not` à mão em `test_execucao.py`) | 20 | 20 falharam na asserção |
+| idem — restaurado | mesmo comando | 20 | 20 passaram |
+
+## esteira/execucao.py — `tests/unit/test_execucao.py`
+
+### Comportamentos
+
+| Unidade | Cenário | Dublês | Resultado esperado | Teste |
+|---|---|---|---|---|
+| `causa_do_erro` | erro do runner → `DiretorioIndisponivel` → erro de rede | nenhum (exceções encadeadas à mão) | a `DiretorioIndisponivel` | `test_causa_do_erro_prefere_a_excecao_da_esteira_embrulhada_pelo_runner` |
+| `causa_do_erro` | grupo de exceções com a da esteira em primeiro | nenhum | a da esteira | `test_causa_do_erro_entra_no_primeiro_item_de_um_grupo_de_excecoes` |
+| `causa_do_erro` | nenhuma exceção da esteira; exceção sem causa | nenhum | a última causa; ela mesma | `test_causa_do_erro_sem_excecao_da_esteira_devolve_a_ultima_causa` |
+| `causa_do_erro` | cadeia circular | nenhum | termina, devolve a última antes de repetir | `test_causa_do_erro_termina_numa_cadeia_circular` |
+
+`Esteira` (execução pelo `Runner`) não tem teste de unidade: é orquestração do ADK com o armazenamento
+e as sessões, coberta pela suíte de integração (`test_api_leitura.py`, `test_api_trilha.py`).

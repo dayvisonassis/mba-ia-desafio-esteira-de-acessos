@@ -1,7 +1,8 @@
 """Aplicação HTTP da esteira (FastAPI), conforme o contrato da API do enunciado.
 
 `criar_app(configuracao, modelo=None, diretorio=None)` monta a aplicação. O ciclo de vida abre o
-armazenamento dos pedidos, as sessões do ADK em SQLite, o workflow e o `Runner`, e fecha tudo no
+armazenamento dos pedidos, as sessões do ADK em SQLite, a trilha (com o plugin do ADK que a
+alimenta e a chave da API como segredo a mascarar), o workflow e o `Runner`, e fecha tudo no
 encerramento. `modelo` e `diretorio` são os pontos de troca dos testes: sem eles, valem o modelo
 Gemini da configuração e o diretório pelo servidor MCP.
 """
@@ -26,7 +27,8 @@ from esteira.config import Configuracao
 from esteira.diretorio import ClienteDiretorio, DiretorioMcp
 from esteira.execucao import NOME_APP, Esteira, PendenciaInexistente, RespostaInvalida
 from esteira.fluxo import criar_fluxo
-from esteira.modelos import NovoPedido, PedidoResposta, RespostaPendencia
+from esteira.modelos import EntradaTrilha, NovoPedido, PedidoResposta, RespostaPendencia
+from esteira.trilha import PluginTrilha, Trilha
 
 MENSAGEM_PEDIDO_INEXISTENTE = "pedido não encontrado"
 MENSAGEM_PENDENCIA_INEXISTENTE = "não existe pendência com esse id nesse pedido"
@@ -59,18 +61,22 @@ def criar_app(
     async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
         armazenamento = Armazenamento(configuracao.caminho_banco)
         sessoes = SqliteSessionService(str(configuracao.caminho_sessoes))
+        trilha = Trilha(armazenamento, segredos=[configuracao.chave_api])
         fluxo = criar_fluxo(
-            diretorio or DiretorioMcp(configuracao.url_diretorio), modelo or configuracao.modelo
+            diretorio or DiretorioMcp(configuracao.url_diretorio),
+            modelo or configuracao.modelo,
+            trilha,
         )
         aplicacao_adk = App(
             name=NOME_APP,
             root_agent=fluxo,
+            plugins=[PluginTrilha(trilha)],
             resumability_config=ResumabilityConfig(is_resumable=True),
         )
         runner = Runner(app=aplicacao_adk, session_service=sessoes)
         app.state.configuracao = configuracao
         app.state.armazenamento = armazenamento
-        app.state.esteira = Esteira(armazenamento, runner, sessoes)
+        app.state.esteira = Esteira(armazenamento, runner, sessoes, trilha)
         try:
             yield
         finally:
@@ -132,5 +138,18 @@ def criar_app(
         if registro is None:
             return pedido_nao_encontrado()
         return registro.para_resposta()
+
+    @app.get(
+        "/pedidos/{pedido_id}/trilha",
+        response_model=list[EntradaTrilha],
+        responses={404: {"description": "pedido não encontrado"}},
+    )
+    async def consultar_trilha(
+        pedido_id: str, request: Request
+    ) -> list[EntradaTrilha] | JSONResponse:
+        armazenamento = _armazenamento(request)
+        if armazenamento.obter_pedido(pedido_id) is None:
+            return pedido_nao_encontrado()
+        return armazenamento.listar_trilha(pedido_id)
 
     return app

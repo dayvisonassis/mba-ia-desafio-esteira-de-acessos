@@ -3,7 +3,9 @@
 Cada pedido é uma sessão do ADK com o mesmo id. `Esteira` abre a sessão e roda o workflow
 (`abrir_pedido`), ou devolve a resposta humana a uma pausa pendente como uma `FunctionResponse` de
 `adk_request_input` com o id da pendência (`responder`). Ao fim de cada execução (concluída,
-pausada ou com erro), o estado da sessão é projetado no `RegistroPedido` que as rotas devolvem.
+pausada ou com erro), o estado da sessão é projetado no `RegistroPedido` que as rotas devolvem;
+um pedido que termina em `falhou` ganha a etapa `pedido_falhou` na trilha, com a classe e a mensagem
+do erro que o derrubou.
 """
 
 from __future__ import annotations
@@ -25,10 +27,10 @@ from esteira.modelos import (
     RegistroPedido,
     RespostaDadoFaltante,
 )
+from esteira.trilha import FUNCAO_PAUSA, Trilha
 
 NOME_APP = "esteira"
 USUARIO = "rh"
-FUNCAO_PAUSA = "adk_request_input"
 
 log = logging.getLogger("esteira.execucao")
 
@@ -74,6 +76,25 @@ def pendencia_aberta(sessao: Session) -> Pendencia | None:
     return PendenciaDadoFaltante(id=interrupcao, mensagem=mensagem)
 
 
+def causa_do_erro(erro: BaseException) -> BaseException:
+    """A exceção que explica `erro`: a primeira da própria esteira na cadeia de causas, ou a última.
+
+    Segue as causas encadeadas (`__cause__`) e o primeiro item dos grupos de exceções. O `Runner`
+    embrulha a falha de um nó numa exceção do ADK; a causa útil é a da esteira
+    (`DiretorioIndisponivel`, por exemplo), não a da biblioteca de rede por baixo dela.
+    """
+    cadeia: list[BaseException] = []
+    atual: BaseException | None = erro
+    while atual is not None and all(atual is not visto for visto in cadeia):
+        cadeia.append(atual)
+        if isinstance(atual, BaseExceptionGroup) and atual.exceptions:
+            atual = atual.exceptions[0]
+        else:
+            atual = atual.__cause__
+    propria = next((e for e in cadeia if type(e).__module__.startswith("esteira.")), None)
+    return propria or cadeia[-1]
+
+
 def projetar(registro: RegistroPedido, sessao: Session | None, *, falhou: bool) -> RegistroPedido:
     """O registro do pedido com a situação, a pendência, o pedido e os acessos da sessão."""
     estado: dict[str, Any] = dict(sessao.state) if sessao else {}
@@ -100,11 +121,16 @@ class Esteira:
     """Abre pedidos e responde pendências, um pedido por sessão do ADK."""
 
     def __init__(
-        self, armazenamento: Armazenamento, runner: Runner, sessoes: BaseSessionService
+        self,
+        armazenamento: Armazenamento,
+        runner: Runner,
+        sessoes: BaseSessionService,
+        trilha: Trilha,
     ) -> None:
         self._armazenamento = armazenamento
         self._runner = runner
         self._sessoes = sessoes
+        self._trilha = trilha
 
     async def abrir_pedido(self, texto: str) -> RegistroPedido:
         """Grava o pedido, abre a sessão e roda o workflow até concluir ou pausar."""
@@ -140,16 +166,30 @@ class Esteira:
         return await self._executar(registro, types.Content(role="user", parts=[parte]))
 
     async def _executar(self, registro: RegistroPedido, mensagem: types.Content) -> RegistroPedido:
-        falhou = False
+        erro: BaseException | None = None
         try:
             async for _ in self._runner.run_async(
                 user_id=USUARIO, session_id=registro.id, new_message=mensagem
             ):
                 pass
-        except Exception:
+        except Exception as excecao:
             log.exception("o pedido %s falhou durante a execução", registro.id)
-            falhou = True
+            erro = excecao
         sessao = await self._sessoes.get_session(
             app_name=NOME_APP, user_id=USUARIO, session_id=registro.id
         )
-        return self._armazenamento.atualizar_pedido(projetar(registro, sessao, falhou=falhou))
+        projetado = projetar(registro, sessao, falhou=erro is not None)
+        if projetado.situacao == "falhou":
+            self._registrar_falha(registro.id, erro)
+        return self._armazenamento.atualizar_pedido(projetado)
+
+    def _registrar_falha(self, pedido_id: str, erro: BaseException | None) -> None:
+        if erro is None:
+            detalhe = {
+                "erro": "SemConclusao",
+                "mensagem": "o fluxo terminou sem concluir nem pausar",
+            }
+        else:
+            causa = causa_do_erro(erro)
+            detalhe = {"erro": type(causa).__name__, "mensagem": str(causa)}
+        self._trilha.registrar(pedido_id, "pedido_falhou", detalhe)

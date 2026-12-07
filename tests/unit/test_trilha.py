@@ -104,6 +104,14 @@ def test_mascarar_deixa_o_resto_como_veio() -> None:
     assert mascarar(detalhe, [CHAVE_API, ""]) == detalhe
 
 
+def test_mascarar_ignora_segredo_curto_demais_para_ser_chave() -> None:
+    detalhe = {"texto": "Admissão da Carla Mendes, texto com x e chave1"}
+
+    assert mascarar(detalhe, ["x", "chave1"]) == detalhe
+    assert mascarar({"texto": "a chave12 vazou"}, ["chave12x"]) == {"texto": "a chave12 vazou"}
+    assert mascarar({"texto": "a chave123 vazou"}, ["chave123"]) == {"texto": "a *** vazou"}
+
+
 def test_registrar_grava_o_detalhe_mascarado_com_a_chave_dada() -> None:
     armazenamento = ArmazenamentoFalso()
 

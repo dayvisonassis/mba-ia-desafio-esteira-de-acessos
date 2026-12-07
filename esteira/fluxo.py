@@ -9,6 +9,11 @@ Grafo da leitura do pedido:
 O agente (`leitor_pedido`) só interpreta o texto. Os nós de código consultam o diretório pelo MCP,
 conferem o que o agente leu e decidem o caminho; a pausa para o RH é um `RequestInput`, retomado
 quando a API devolve a resposta à mesma sessão.
+
+Trilha (F03): os nós de código registram o que só eles sabem — o catálogo lido e a conferência no
+diretório (`diretorio_consultado`), o pedido estruturado já conferido (`pedido_estruturado`) e o fim
+(`pedido_concluido`). O texto recebido, as perguntas e as respostas entram pelo `PluginTrilha`. O id
+da sessão é o id do pedido.
 """
 
 from __future__ import annotations
@@ -26,6 +31,7 @@ from google.genai import types
 
 from esteira.diretorio import Catalogo, ClienteDiretorio
 from esteira.leitura import PedidoLido, conferir, criar_leitor
+from esteira.trilha import Trilha
 
 NOME_FLUXO = "esteira"
 
@@ -46,8 +52,8 @@ def montar_texto(original: str, conversa: list[dict[str, str]]) -> str:
     return "\n".join(linhas)
 
 
-def criar_fluxo(diretorio: ClienteDiretorio, modelo: str | BaseLlm) -> Workflow:
-    """Monta o workflow da esteira sobre o diretório e o modelo dados."""
+def criar_fluxo(diretorio: ClienteDiretorio, modelo: str | BaseLlm, trilha: Trilha) -> Workflow:
+    """Monta o workflow da esteira sobre o diretório, o modelo e a trilha dados."""
 
     async def receber(ctx: Context, node_input: Any) -> str:
         texto = texto_da_mensagem(node_input).strip()
@@ -58,6 +64,13 @@ def criar_fluxo(diretorio: ClienteDiretorio, modelo: str | BaseLlm) -> Workflow:
     async def consultar_diretorio(ctx: Context, node_input: str) -> str:
         catalogo = await diretorio.catalogo()
         ctx.state["catalogo"] = catalogo.model_dump(mode="json")
+        detalhe = {
+            "consulta": "catalogo",
+            "times": [time.id for time in catalogo.times],
+            "cargos": [cargo.id for cargo in catalogo.cargos],
+            "niveis": list(catalogo.niveis),
+        }
+        trilha.registrar(ctx.session.id, "diretorio_consultado", detalhe)
         return node_input
 
     async def conferir_pedido(ctx: Context, node_input: PedidoLido) -> AsyncIterator[Event]:
@@ -70,6 +83,11 @@ def criar_fluxo(diretorio: ClienteDiretorio, modelo: str | BaseLlm) -> Workflow:
             return
         conferido = conferencia.conferido.model_dump(mode="json")
         ctx.state["pedido_conferido"] = conferido
+        confirmado = {chave: valor for chave, valor in conferido.items() if valor is not None}
+        trilha.registrar(
+            ctx.session.id, "diretorio_consultado", {"consulta": "conferencia", **confirmado}
+        )
+        trilha.registrar(ctx.session.id, "pedido_estruturado", ctx.state["pedido"])
         yield Event(output=conferido, actions=EventActions(route="completo"))
 
     @node(rerun_on_resume=True)
@@ -94,6 +112,7 @@ def criar_fluxo(diretorio: ClienteDiretorio, modelo: str | BaseLlm) -> Workflow:
 
     async def concluir(ctx: Context, node_input: dict[str, Any]) -> dict[str, Any]:
         ctx.state["situacao"] = "concluido"
+        trilha.registrar(ctx.session.id, "pedido_concluido", {"situacao": "concluido"})
         return {"situacao": "concluido"}
 
     leitor = criar_leitor(modelo)

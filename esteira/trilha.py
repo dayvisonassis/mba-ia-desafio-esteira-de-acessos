@@ -14,7 +14,9 @@ plugin os eventos já ocorridos; as entradas do plugin usam chaves estáveis (`r
 `pausa:<id>`, `resposta:<id>`), e o armazenamento ignora uma chave que o pedido já tem.
 
 Nenhum segredo chega à trilha: `Trilha.registrar` troca por `***` o valor de cada segredo
-configurado (a chave da API) e qualquer trecho no formato de chave do Google.
+configurado (a chave da API) e qualquer trecho no formato de chave do Google. Um segredo com menos
+de `TAMANHO_MINIMO_SEGREDO` caracteres não é mascarado: nenhuma chave de API é tão curta, e trocar
+um valor curto em todo texto destruiria a trilha (uma chave "x" apagaria cada letra x).
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ from esteira.modelos import Etapa
 
 FUNCAO_PAUSA = "adk_request_input"
 MASCARA = "***"
+TAMANHO_MINIMO_SEGREDO = 8
 PADRAO_CHAVE_GOOGLE = re.compile(r"AIza[0-9A-Za-z_\-]{35}|AQ\.[0-9A-Za-z_\-]{40,}")
 
 log = logging.getLogger("esteira.trilha")
@@ -52,10 +55,11 @@ def mascarar(valor: Any, segredos: Sequence[str]) -> Any:
     """O valor com cada segredo e cada trecho em formato de chave do Google trocados por `***`.
 
     Percorre dicionários (chaves e valores), listas e tuplas; outros tipos voltam como vieram.
+    Segredos com menos de `TAMANHO_MINIMO_SEGREDO` caracteres são ignorados.
     """
     if isinstance(valor, str):
         for segredo in segredos:
-            if segredo:
+            if len(segredo) >= TAMANHO_MINIMO_SEGREDO:
                 valor = valor.replace(segredo, MASCARA)
         return PADRAO_CHAVE_GOOGLE.sub(MASCARA, valor)
     if isinstance(valor, dict):
