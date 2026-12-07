@@ -1,6 +1,6 @@
 """Gate `readme`: o README da entrega tem as seções pedidas e só aponta o que existe.
 
-Fora da lista padrão até a feature de entrega (F07), que substitui o enunciado pelo README.
+Na lista padrão desde a feature de entrega (F07), que substituiu o enunciado pelo README.
 
 Reprova quando:
 - faltam as seções (títulos) "Arquitetura", "Garantias" ou "Como rodar";

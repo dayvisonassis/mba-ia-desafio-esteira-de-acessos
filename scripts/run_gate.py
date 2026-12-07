@@ -138,9 +138,7 @@ GATES = (
     Gate("typecheck", "mypy em esteira/", gate_typecheck),
     Gate("unit", "pytest tests/unit", gate_unit),
     Gate("integration", "pytest tests/integration (serviços da Nimbus no ar)", gate_integration),
-    Gate(
-        "readme", "README com as seções e referências que existem", readme.verificar, padrao=False
-    ),
+    Gate("readme", "README com as seções e referências que existem", readme.verificar),
 )
 
 

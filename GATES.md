@@ -30,10 +30,10 @@ defeito do código.
 | 7 | `typecheck` | `mypy esteira` | sim | tipos do pacote da solução |
 | 8 | `unit` | `pytest tests/unit` | sim | suíte de unidade |
 | 9 | `integration` | `pytest tests/integration` | sim | suíte de integração, com os serviços da Nimbus no ar |
-| 10 | `readme` | `scripts/gates/readme.py` | **não**, até a F07 | README com as seções e as referências que existem |
+| 10 | `readme` | `scripts/gates/readme.py` | sim (desde a F07) | README com as seções e as referências que existem |
 
-O `readme` fica fora da lista padrão até a feature F07 substituir o enunciado pelo README da
-entrega; a F07 o passa para a lista padrão.
+O `readme` ficou fora da lista padrão até a feature F07 substituir o enunciado pelo README da
+entrega; desde a F07 ele está na lista padrão.
 
 ### `protegidos`
 - **Reprova:** qualquer diferença entre o commit base e o HEAD, ou entre o commit base e a cópia de
