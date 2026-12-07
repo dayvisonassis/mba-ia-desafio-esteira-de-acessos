@@ -400,6 +400,22 @@ curl -s localhost:8000/pedidos/<pedido_id>/trilha
 para pendência que não é a atual, `422` para corpo fora do formato). O corpo é sempre o objeto
 `pedido_id`, `situacao`, `pendencia`, `pedido`, `acessos`, como no contrato do enunciado.
 
+### Roteiro de validação
+
+O roteiro [scripts/validar_fluxo.py](scripts/validar_fluxo.py) executa e confere, na ordem, os 12
+passos do fluxo do avaliador. Com o `.env` preenchido, `uv sync` feito, os dois serviços da Nimbus no
+ar e a porta 8000 livre:
+
+```bash
+uv run python scripts/validar_fluxo.py
+```
+
+Ele sobe a API com `uv run esteira-api`, para a API com Ctrl+C no passo 7 e a sobe de novo com o mesmo
+comando, e imprime uma linha por verificação. Sai com código 0 quando os 12 passos passam, 1 quando
+uma verificação falha (dizendo o passo e qual) e 3 quando o problema é de ambiente (serviço fora do
+ar, cota do modelo esgotada). O log da API fica em `var/validacao-api.log`. O fluxo completo faz cerca
+de 9 chamadas ao modelo.
+
 ### Testes e gates de qualidade
 
 ```bash
