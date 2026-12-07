@@ -1,0 +1,57 @@
+{
+  "config": {
+    "maxFixAttempts": 3
+  },
+  "features": {
+    "F01": {
+      "state": "CLEAN",
+      "attempt": 0,
+      "lastEvaluationReport": null,
+      "baseRef": "d5bc98cdde1c54e534367ddab98c4ce541096773",
+      "updatedAt": "2026-12-06T23:20:00-03:00"
+    },
+    "F02": {
+      "state": "CLEAN",
+      "attempt": 0,
+      "lastEvaluationReport": null,
+      "baseRef": "d2c44d00369a55936c201b6d4fdd82551617ce91",
+      "updatedAt": "2026-12-07T02:26:15-03:00"
+    },
+    "F03": {
+      "state": "CLEAN",
+      "attempt": 0,
+      "lastEvaluationReport": null,
+      "baseRef": "b45de0a5fda9c3e899911107d4c8173785da6a02",
+      "updatedAt": "2026-12-07T02:41:56-03:00"
+    },
+    "F04": {
+      "state": "CLEAN",
+      "attempt": 0,
+      "lastEvaluationReport": null,
+      "baseRef": "287dd27a4ba4992b2bfafa406e50ff323c6b619f",
+      "updatedAt": "2026-12-07T03:12:06-03:00"
+    },
+    "F05": {
+      "state": "CLEAN",
+      "attempt": 0,
+      "lastEvaluationReport": null,
+      "baseRef": "935ed61c779c572f9d69c528bde431a6442ed23b",
+      "updatedAt": "2026-12-07T03:25:22-03:00"
+    },
+    "F06": {
+      "state": "CLEAN",
+      "attempt": 0,
+      "lastEvaluationReport": null,
+      "baseRef": "d7f5e71910f8fb47b5bdb8af7cf66b2aba0dc035",
+      "updatedAt": "2026-12-07T03:44:46-03:00"
+    },
+    "F07": {
+      "state": "PENDING",
+      "attempt": 0,
+      "lastEvaluationReport": null,
+      "baseRef": "4cc0295b5e733a81c70c7bb7f111306895b67921",
+      "updatedAt": "2026-12-07T04:05:20-03:00",
+      "nota": "F07-C01 a C06 verificados (gates 10/10; roteiro dos 12 passos em clone limpo no Windows e no WSL com gemini-3.1-flash-lite). F07-C07 (tudo na main do fork) aguarda o merge do PR desenvolvimento -> main pelo usuario."
+    }
+  }
+}
