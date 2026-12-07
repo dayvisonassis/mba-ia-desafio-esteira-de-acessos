@@ -11,11 +11,11 @@
       "updatedAt": "2026-12-06T23:20:00-03:00"
     },
     "F02": {
-      "state": "PENDING_EVALUATION",
+      "state": "CLEAN",
       "attempt": 0,
       "lastEvaluationReport": null,
       "baseRef": "d2c44d00369a55936c201b6d4fdd82551617ce91",
-      "updatedAt": "2026-12-07T02:27:00-03:00"
+      "updatedAt": "2026-12-07T02:26:15-03:00"
     }
   }
 }
