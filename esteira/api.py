@@ -1,7 +1,9 @@
 """Aplicação HTTP da esteira (FastAPI), conforme o contrato da API do enunciado.
 
-`criar_app(configuracao)` monta a aplicação: o ciclo de vida abre o armazenamento na pasta de
-dados configurada e o fecha no encerramento, e os erros saem em JSON.
+`criar_app(configuracao, modelo=None, diretorio=None)` monta a aplicação. O ciclo de vida abre o
+armazenamento dos pedidos, as sessões do ADK em SQLite, o workflow e o `Runner`, e fecha tudo no
+encerramento. `modelo` e `diretorio` são os pontos de troca dos testes: sem eles, valem o modelo
+Gemini da configuração e o diretório pelo servidor MCP.
 """
 
 from __future__ import annotations
@@ -13,13 +15,21 @@ from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from google.adk import Runner
+from google.adk.apps.app import App, ResumabilityConfig
+from google.adk.models.base_llm import BaseLlm
+from google.adk.sessions.sqlite_session_service import SqliteSessionService
 from starlette.exceptions import HTTPException
 
-from esteira.armazenamento import Armazenamento
+from esteira.armazenamento import Armazenamento, PedidoInexistente
 from esteira.config import Configuracao
-from esteira.modelos import PedidoResposta
+from esteira.diretorio import ClienteDiretorio, DiretorioMcp
+from esteira.execucao import NOME_APP, Esteira, PendenciaInexistente, RespostaInvalida
+from esteira.fluxo import criar_fluxo
+from esteira.modelos import NovoPedido, PedidoResposta, RespostaPendencia
 
 MENSAGEM_PEDIDO_INEXISTENTE = "pedido não encontrado"
+MENSAGEM_PENDENCIA_INEXISTENTE = "não existe pendência com esse id nesse pedido"
 
 
 def pedido_nao_encontrado() -> JSONResponse:
@@ -32,17 +42,40 @@ def _armazenamento(request: Request) -> Armazenamento:
     return armazenamento
 
 
-def criar_app(configuracao: Configuracao) -> FastAPI:
+def _esteira(request: Request) -> Esteira:
+    esteira: Esteira = request.app.state.esteira
+    return esteira
+
+
+def criar_app(
+    configuracao: Configuracao,
+    *,
+    modelo: str | BaseLlm | None = None,
+    diretorio: ClienteDiretorio | None = None,
+) -> FastAPI:
     """Monta a aplicação da esteira sobre a configuração dada."""
 
     @asynccontextmanager
     async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
         armazenamento = Armazenamento(configuracao.caminho_banco)
+        sessoes = SqliteSessionService(str(configuracao.caminho_sessoes))
+        fluxo = criar_fluxo(
+            diretorio or DiretorioMcp(configuracao.url_diretorio), modelo or configuracao.modelo
+        )
+        aplicacao_adk = App(
+            name=NOME_APP,
+            root_agent=fluxo,
+            resumability_config=ResumabilityConfig(is_resumable=True),
+        )
+        runner = Runner(app=aplicacao_adk, session_service=sessoes)
         app.state.configuracao = configuracao
         app.state.armazenamento = armazenamento
+        app.state.esteira = Esteira(armazenamento, runner, sessoes)
         try:
             yield
         finally:
+            await runner.close()
+            await sessoes.close()
             armazenamento.fechar()
 
     app = FastAPI(
@@ -59,6 +92,35 @@ def criar_app(configuracao: Configuracao) -> FastAPI:
     @app.exception_handler(HTTPException)
     async def erro_http(_: Request, erro: HTTPException) -> JSONResponse:
         return JSONResponse(status_code=erro.status_code, content={"erro": str(erro.detail)})
+
+    @app.post("/pedidos", status_code=201, response_model=PedidoResposta)
+    async def abrir_pedido(corpo: NovoPedido, request: Request) -> PedidoResposta:
+        registro = await _esteira(request).abrir_pedido(corpo.texto)
+        return registro.para_resposta()
+
+    @app.post(
+        "/pedidos/{pedido_id}/respostas",
+        response_model=PedidoResposta,
+        responses={
+            404: {"description": "pedido não encontrado"},
+            409: {"description": "sem pendência com esse id"},
+        },
+    )
+    async def responder(
+        pedido_id: str, corpo: RespostaPendencia, request: Request
+    ) -> PedidoResposta | JSONResponse:
+        try:
+            registro = await _esteira(request).responder(
+                pedido_id, corpo.pendencia_id, corpo.resposta
+            )
+        except PedidoInexistente:
+            return pedido_nao_encontrado()
+        except PendenciaInexistente:
+            return JSONResponse(status_code=409, content={"erro": MENSAGEM_PENDENCIA_INEXISTENTE})
+        except RespostaInvalida as erro:
+            conteudo = {"erro": "requisição inválida", "detalhes": jsonable_encoder(erro.detalhes)}
+            return JSONResponse(status_code=422, content=conteudo)
+        return registro.para_resposta()
 
     @app.get(
         "/pedidos/{pedido_id}",

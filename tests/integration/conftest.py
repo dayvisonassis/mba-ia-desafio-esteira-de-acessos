@@ -14,23 +14,31 @@ O Gemini nunca é chamado: a fixture automática `sem_gemini` recusa a resoluç�
 A aplicação entra pelas fixtures `abrir_api` e `api` (acrescentadas pela F01): cada uma monta a
 aplicação de `criar_app` sobre uma pasta de dados temporária, com o ciclo de vida executado pelo
 `TestClient` do FastAPI. `abrir_api()` pode ser chamada mais de uma vez sobre a mesma pasta, para
-simular o reinício da API; tudo o que ela abriu é fechado no fim do teste.
+simular o reinício da API; tudo o que ela abriu é fechado no fim do teste. O modelo é sempre um
+dublê: `abrir_api(modelo=ModeloFalso(respostas=[...]))`, e sem ele um `ModeloFalso` vazio, que
+falha se for chamado. O diretório padrão é o servidor MCP real.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import socket
 import subprocess
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncGenerator, Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from google.adk.models.base_llm import BaseLlm
+from google.adk.models.llm_request import LlmRequest
+from google.adk.models.llm_response import LlmResponse
+from google.genai import types
+from pydantic import Field
 
 from esteira.api import criar_app
 from esteira.armazenamento import Armazenamento
@@ -95,12 +103,41 @@ def verificador() -> Callable[..., subprocess.CompletedProcess[str]]:
     return rodar
 
 
+class ModeloFalso(BaseLlm):
+    """Dublê do Gemini no ponto de troca do agente: devolve o JSON combinado por trecho do texto.
+
+    `respostas` é uma lista de `(trecho, saída)`; vale a última entrada cujo trecho aparece no
+    texto enviado ao modelo (o pedido original seguido das perguntas e respostas). Sem entrada que
+    combine, o modelo falha, e o pedido vai a `falhou`. `chamadas` guarda cada texto recebido.
+    """
+
+    model: str = "modelo-falso"
+    respostas: list[tuple[str, dict[str, Any]]] = Field(default_factory=list)
+    chamadas: list[str] = Field(default_factory=list)
+
+    async def generate_content_async(
+        self, llm_request: LlmRequest, stream: bool = False
+    ) -> AsyncGenerator[LlmResponse, None]:
+        texto = "\n".join(
+            parte.text
+            for conteudo in llm_request.contents
+            for parte in conteudo.parts or []
+            if parte.text
+        )
+        self.chamadas.append(texto)
+        saidas = [saida for trecho, saida in self.respostas if trecho in texto]
+        if not saidas:
+            raise RuntimeError(f"modelo falso sem resposta para: {texto[:80]!r}")
+        conteudo = types.Content(role="model", parts=[types.Part(text=json.dumps(saidas[-1]))])
+        yield LlmResponse(content=conteudo)
+
+
 class ApiDeTeste:
     """A aplicação da esteira em processo, com o ciclo de vida já executado."""
 
-    def __init__(self, configuracao: Configuracao) -> None:
+    def __init__(self, configuracao: Configuracao, **pontos_de_troca: Any) -> None:
         self.configuracao = configuracao
-        self.cliente = TestClient(criar_app(configuracao))
+        self.cliente = TestClient(criar_app(configuracao, **pontos_de_troca))
         self.cliente.__enter__()
         self._aberta = True
 
@@ -122,14 +159,20 @@ def abrir_api(tmp_path: Path) -> Iterator[Callable[..., ApiDeTeste]]:
     """Fábrica de aplicações sobre a mesma pasta de dados temporária do teste."""
     abertas: list[ApiDeTeste] = []
 
-    def abrir(**ajustes: Any) -> ApiDeTeste:
+    def abrir(
+        *, modelo: BaseLlm | None = None, diretorio: Any = None, **ajustes: Any
+    ) -> ApiDeTeste:
         campos: dict[str, Any] = {
             "chave_api": "chave-de-teste",
             "url_sistemas": URL_SISTEMAS,
             "url_diretorio": URL_DIRETORIO,
             "dir_dados": tmp_path / "dados",
         }
-        api = ApiDeTeste(Configuracao(**{**campos, **ajustes}))
+        api = ApiDeTeste(
+            Configuracao(**{**campos, **ajustes}),
+            modelo=modelo or ModeloFalso(),
+            diretorio=diretorio,
+        )
         abertas.append(api)
         return api
 

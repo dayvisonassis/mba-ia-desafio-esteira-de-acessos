@@ -36,3 +36,50 @@ O projeto não declara contador de consultas: nenhum teste de crescimento.
 | diretório — vermelho (E5) | mesmo comando, expectativas invertidas | 9 | 9 falharam na asserção, sem erro de fixture |
 | diretório — restaurado | mesmo comando | 9 | 9 passaram |
 | suíte | `uv run python scripts/run_gate.py integration` | 22 | 22 passaram (3,2 s) |
+
+## POST /pedidos e POST /pedidos/{pedido_id}/respostas — `tests/integration/test_api_leitura.py`
+
+A aplicação entra por `abrir_api` com o modelo falso do harness (`ModeloFalso`, leituras por trecho
+do texto) e o servidor MCP real. Os valores esperados vêm do enunciado (passos 2, 3, 4 e 9) e da
+spec da F02 (mensagens de erro, pergunta do time, `falhou`).
+
+### Testes
+
+| Teste | Objetivo | Entrada | Esperado |
+|---|---|---|---|
+| `test_abrir_pedido_completo_responde_201_com_o_pedido_conferido` | sucesso (F02-C01) | texto da Carla | 201, `concluido`, pedido exato, nada criado; o `GET` devolve o mesmo |
+| `test_abrir_pedido_sem_time_responde_201_com_pendencia_dado_faltante` | dado ausente (F02-C02, C03) | texto do Rodrigo | 201, `aguardando_resposta`, `dado_faltante` com a pergunta da spec; `/admin/estado` do Rodrigo vazio |
+| `test_responder_com_time_inexistente_abre_nova_pendencia_sem_criar_nada` | dado inexistente (F02-C04) | "É do time Jurídico" | 200, nova pendência com outro id, "O time Jurídico não existe no diretório…", nada criado |
+| `test_responder_com_time_valido_conclui_o_pedido_com_o_time_dados` | sucesso da resposta (F02-C05) | "É do time de Dados" | 200, `concluido`, `time` `dados`; o `GET` devolve o mesmo |
+| `test_responder_com_pendencia_de_outro_id_responde_409_e_nada_muda` | conflito (F02-C09) | `pendencia_id` errado | 409 com a mensagem da spec; o pedido não muda |
+| `test_responder_pedido_sem_pendencia_responde_409` | conflito | pedido concluído | 409; o pedido não muda |
+| `test_responder_pendencia_ja_respondida_responde_409` | repetição | a mesma resposta duas vezes | 200, depois 409 |
+| `test_responder_com_texto_vazio_responde_422_e_a_pendencia_continua` | validação (F02-C12) | `texto` só com espaços | 422 `requisição inválida` com `detalhes`; o pedido não muda |
+| `test_responder_pedido_inexistente_responde_404` | não encontrado (F02-C12) | id inexistente | 404 `pedido não encontrado` |
+| `test_abrir_pedido_sem_texto_responde_422` | validação | `texto` vazio e ausente | 422 `requisição inválida` |
+| `test_diretorio_fora_do_ar_leva_o_pedido_a_falhou_sem_criar_nada` | ambiente indisponível (F02-C11) | MCP em `127.0.0.1:9` | 201, `falhou`, sem pendência; nada criado para a Carla |
+| `test_falha_do_modelo_leva_o_pedido_a_falhou` | falha do modelo | modelo falso sem resposta | 201, `falhou`, gravado assim |
+| `test_pendencia_sobrevive_ao_reinicio_e_a_resposta_conclui_o_pedido` | reinício (F02-C13) | aplicação fechada e reaberta na mesma pasta | o `GET` devolve a mesma pendência; a resposta conclui com `dados` |
+| `test_abrir_desligamento_confere_a_pessoa_no_diretorio` | sucesso (F02-C06) | texto do Marcos | 201, `concluido`, `desligamento`, "Marcos Vieira"; `consultar_colaborador` no log do diretório |
+| `test_leitura_registra_consultas_no_log_do_diretorio` | efeito verificado (F02-C07) | texto da Carla | o log ganha `listar_times` e `consultar_time` de `risco` |
+
+### Crescimento de consultas
+
+O projeto não declara contador de consultas: nenhum teste de crescimento.
+
+### Notas
+
+- Dados: os pedidos ficam no banco privado do teste (pasta temporária, removida pelo pytest); nos
+  sistemas simulados nada é criado nesta feature, e a fixture `nimbus` reseta antes e depois.
+- Autenticação não se aplica: a API do enunciado não tem autenticação.
+- A pendência de `dado_faltante` não é pedida pelo enunciado em formato exato além de `id`, `tipo` e
+  `mensagem`; a mensagem do Rodrigo é a da spec, e a do "Jurídico" é conferida pelo começo.
+
+### Execução
+
+| Lote | Comando | Executados | Resultado |
+|---|---|---|---|
+| API (15) | `uv run python -m pytest tests/integration/test_api_leitura.py -q --import-mode=importlib -o asyncio_mode=auto -o pythonpath=. -p no:cacheprovider` | 15 | 15 passaram (7,2 s) |
+| API — vermelho (E5) | mesmo comando, expectativas invertidas | 15 | 15 falharam na asserção, sem erro de fixture |
+| API — restaurado | mesmo comando | 15 | 15 passaram |
+| suíte | `uv run python scripts/run_gate.py integration` | 37 | 37 passaram (9,7 s) |

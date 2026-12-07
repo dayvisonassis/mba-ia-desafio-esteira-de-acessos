@@ -6,9 +6,9 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 Situacao = Literal["aguardando_resposta", "concluido", "falhou"]
 TipoPedido = Literal["admissao", "desligamento"]
@@ -92,3 +92,25 @@ class RegistroPedido(BaseModel):
             pedido=self.pedido,
             acessos=Acessos(criados=list(self.criados), revogados=list(self.revogados)),
         )
+
+
+TextoNaoVazio = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class NovoPedido(BaseModel):
+    """Corpo de `POST /pedidos`."""
+
+    texto: TextoNaoVazio
+
+
+class RespostaPendencia(BaseModel):
+    """Corpo de `POST /pedidos/{pedido_id}/respostas`."""
+
+    pendencia_id: str
+    resposta: dict[str, Any]
+
+
+class RespostaDadoFaltante(BaseModel):
+    """A `resposta` a uma pendência `dado_faltante`."""
+
+    texto: TextoNaoVazio

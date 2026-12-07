@@ -152,7 +152,12 @@ solução: nenhuma skill escreve ali, e nenhum gate o roda.
     Devolvem um `ApiDeTeste` com `.cliente` (o `TestClient`), `.armazenamento` (para preparar e
     conferir dados) e `.fechar()` (encerra como o Ctrl+C). `abrir_api(**ajustes)` aceita campos
     da `Configuracao` e pode ser chamada de novo sobre a mesma pasta para simular o reinício; tudo o
-    que abriu é fechado no fim do teste. O dublê do modelo entra pelos ajustes a partir da F02.
+    que abriu é fechado no fim do teste. Pontos de troca (F02): `abrir_api(modelo=..., diretorio=...)`;
+    sem `modelo`, entra um `ModeloFalso` vazio, que leva o pedido a `falhou` se for chamado;
+  - `ModeloFalso` (classe do `conftest.py`, F02): dublê do Gemini. `ModeloFalso(respostas=[(trecho,
+    saída)])` devolve, em JSON, a saída da última entrada cujo trecho aparece no texto enviado ao
+    modelo; `.chamadas` guarda cada texto recebido. Importado por
+    `from tests.integration.conftest import ModeloFalso`.
 - Autenticação: não há (fora de escopo no enunciado).
 
 ### Política de dados
