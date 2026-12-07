@@ -7,9 +7,9 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Estado atual
 
-- **Etapa:** Fase 5 — revisão final por Opus 5.5 concluída, correções aplicadas e revalidadas (gates 10/10; 12 passos em clone limpo no Windows e no WSL).
-- **Próximo passo:** PR `desenvolvimento` → `main` no fork, relatório final e limpeza da retomada.
-- **Atualizado em:** 2026-12-07 07:49 (-03:00).
+- **Etapa:** CONCLUÍDO — PR [#1](https://github.com/dayvisonassis/mba-ia-desafio-esteira-de-acessos/pull/1) aberto e relatório final em [RELATORIO-FINAL.md](RELATORIO-FINAL.md).
+- **Próximo passo:** aprovação e merge do PR pelo usuário.
+- **Atualizado em:** 2026-12-07 07:51 (-03:00).
 
 ## Fase 0 — Preparação
 
@@ -86,9 +86,9 @@ Divisão final do [PRD](PRD.md), seção 8 (ondas: F01 → F02 → F03 → F04 �
 - [x] Conferência de todos os critérios de aceite, item a item — [VERIFICACAO.md](VERIFICACAO.md)
 - [x] Revisão por subagente Opus 5.5 e correção do que ele apontar — 2 Important e 7 Minor; 8 corrigidos
       e reverificados por outra revisão Opus 5.5, 1 recusado com motivo
-- [ ] Push e PR `desenvolvimento` → `main` no fork
-- [ ] Relatório final
-- [ ] Limpeza: cancelar os agendamentos de retomada
+- [x] Push e PR `desenvolvimento` → `main` no fork — [PR #1](https://github.com/dayvisonassis/mba-ia-desafio-esteira-de-acessos/pull/1)
+- [x] Relatório final — [RELATORIO-FINAL.md](RELATORIO-FINAL.md)
+- [x] Limpeza: cancelar os agendamentos de retomada
 
 ## Registro de decisões
 
