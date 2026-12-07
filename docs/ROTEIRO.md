@@ -7,9 +7,9 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Estado atual
 
-- **Etapa:** Fase 1 concluída (pesquisa do ADK).
-- **Próximo passo:** Fase 2 — PRD com o `prd-writer` no modo de fonte normativa.
-- **Atualizado em:** 2026-12-06 22:35 (-03:00).
+- **Etapa:** Fase 2 concluída (PRD).
+- **Próximo passo:** Fase 3 — gates de qualidade com o `gate-builder`.
+- **Atualizado em:** 2026-12-06 22:55 (-03:00).
 
 ## Fase 0 — Preparação
 
@@ -39,8 +39,8 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Fase 2 — PRD
 
-- [ ] `prd-writer` no modo de fonte normativa → `docs/PRD.md`, com cada critério de aceite e cada
-      passo do fluxo do avaliador rastreado (`[source: …]`)
+- [x] `prd-writer` no modo de fonte normativa → [PRD.md](PRD.md): 7 features, os 27 critérios de
+      aceite e os 12 passos do fluxo do avaliador rastreados (`[source: …]`)
 
 ## Fase 3 — Gates de qualidade
 
@@ -52,19 +52,19 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Fase 4 — Features
 
-A lista final sai do PRD; esta é a divisão prevista.
+Divisão final do [PRD](PRD.md), seção 8 (ondas: F01 → F02 → F03 → F04 → F05, F06 → F07).
 
 - [ ] F01 Fundação: projeto, dependências fixadas, configuração, `.env.example`, API de pé
 - [ ] F02 Leitura do pedido: agente com `output_schema`, diretório pelo MCP, pendência
       `dado_faltante` e nova pergunta para dado inexistente
-- [ ] F03 Política e provisionamento: acessos calculados em código, quatro sistemas em paralelo,
+- [ ] F03 Trilha de auditoria: plugin do ADK e nós de código gravando o pedido estruturado, as
+      perguntas e respostas, a decisão do gestor e cada chamada aos sistemas; `GET .../trilha`
+- [ ] F04 Política e provisionamento: acessos calculados em código, quatro sistemas em paralelo,
       idempotência por sistema e repetição diante de falhas
-- [ ] F04 Aprovação do gestor: pendência `aprovacao` com o gestor, sensíveis só após aprovar,
+- [ ] F05 Aprovação do gestor: pendência `aprovacao` com o gestor, sensíveis só após aprovar,
       recusa sem erro, sobrevivência ao reinício, `409` na resposta repetida
-- [ ] F05 Desligamento: revogação completa nos quatro sistemas, sem tocar em outras pessoas,
+- [ ] F06 Desligamento: revogação completa nos quatro sistemas, sem tocar em outras pessoas,
       insistindo diante de falhas
-- [ ] F06 Trilha de auditoria: pedido estruturado, perguntas e respostas, decisão do gestor e cada
-      chamada aos sistemas, persistente
 - [ ] F07 Entrega: `README.md` (Arquitetura, Garantias, Como rodar) e o fluxo completo do avaliador
       num clone limpo
 
