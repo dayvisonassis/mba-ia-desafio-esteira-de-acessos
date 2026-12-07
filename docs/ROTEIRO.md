@@ -7,9 +7,9 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Estado atual
 
-- **Etapa:** Fase 4 — F01 a F05 CLEAN.
-- **Próximo passo:** F06 Desligamento — `spec-writer` → `implement-feature` → `evaluator`.
-- **Atualizado em:** 2026-12-07 03:25 (-03:00).
+- **Etapa:** Fase 4 — F01 a F06 CLEAN.
+- **Próximo passo:** F07 Entrega — README (Arquitetura, Garantias, Como rodar), gate `readme` e o roteiro dos 12 passos em clone limpo (Windows e WSL).
+- **Atualizado em:** 2026-12-07 03:44 (-03:00).
 
 ## Fase 0 — Preparação
 
@@ -70,8 +70,8 @@ Divisão final do [PRD](PRD.md), seção 8 (ondas: F01 → F02 → F03 → F04 �
 - [x] F05 Aprovação do gestor: pendência `aprovacao` com o gestor, sensíveis só após aprovar,
       recusa sem erro, sobrevivência ao reinício, `409` na resposta repetida — **CLEAN** (193 testes;
       modelo real com reinício real: passos 5, 6, 7 e 11)
-- [ ] F06 Desligamento: revogação completa nos quatro sistemas, sem tocar em outras pessoas,
-      insistindo diante de falhas
+- [x] F06 Desligamento: revogação completa nos quatro sistemas, sem tocar em outras pessoas,
+      insistindo diante de falhas — **CLEAN** (214 testes; modelo real: passos 9 e 10)
 - [ ] F07 Entrega: `README.md` (Arquitetura, Garantias, Como rodar) e o fluxo completo do avaliador
       num clone limpo
 
@@ -106,3 +106,4 @@ Divisão final do [PRD](PRD.md), seção 8 (ondas: F01 → F02 → F03 → F04 �
 | 2026-12-07 | Falha definitiva de um sistema não lança no ramo: o ramo devolve o que criou e o motivo, e `concluir` marca `falhou` | uma exceção cancelaria os ramos irmãos no meio; `acessos.criados` deve listar o que chegou a ser criado |
 | 2026-12-07 | Aprovação como quinto ramo paralelo (`aprovar_sensiveis`, `rerun_on_resume`), com o id da pausa gerado em `calcular_acessos` | só o ramo pausa e os comuns são criados durante a espera; o id precisa ser o mesmo quando o ramo roda de novo na retomada |
 | 2026-12-07 | `acessos.criados` mostra, durante a espera, os comuns já criados (cada ramo grava `criados_<sistema>` no estado) | os acessos já existem nos sistemas; a resposta diz o que o pedido criou |
+| 2026-12-07 | Desligamento em quatro ramos paralelos de revogação, só pelo e-mail conferido: e-mail `DELETE` (404 conta), GitHub e chat lendo os times e canais da política, nuvem lendo as atribuições da pessoa e apagando por id; 15 tentativas | "insistir até concluir"; "ninguém mais é afetado"; GitHub e chat não listam os acessos de uma pessoa |
