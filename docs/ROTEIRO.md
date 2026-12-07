@@ -7,10 +7,9 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Estado atual
 
-- **Etapa:** Fase 4 — F01, F02 e F03 CLEAN.
-- **Próximo passo:** F04 Política e provisionamento paralelo — `spec-writer` → `implement-feature` →
-  `evaluator`.
-- **Atualizado em:** 2026-12-07 02:41 (-03:00).
+- **Etapa:** Fase 4 — F01 a F04 CLEAN.
+- **Próximo passo:** F05 Aprovação do gestor — `spec-writer` → `implement-feature` → `evaluator`.
+- **Atualizado em:** 2026-12-07 03:12 (-03:00).
 
 ## Fase 0 — Preparação
 
@@ -65,8 +64,9 @@ Divisão final do [PRD](PRD.md), seção 8 (ondas: F01 → F02 → F03 → F04 �
 - [x] F03 Trilha de auditoria: plugin do ADK e nós de código gravando o pedido estruturado, as
       perguntas e respostas, a decisão do gestor e cada chamada aos sistemas; `GET .../trilha` —
       **CLEAN** (129 testes; modelo real com reinício real: trilha igual e sem repetição)
-- [ ] F04 Política e provisionamento: acessos calculados em código, quatro sistemas em paralelo,
-      idempotência por sistema e repetição diante de falhas
+- [x] F04 Política e provisionamento: acessos calculados em código, quatro sistemas em paralelo,
+      idempotência por sistema e repetição diante de falhas — **CLEAN** (171 testes; modelo real:
+      passos 2, 4 e 8 com verificadores 0, sobreposição entre os 4 sistemas, nenhum `duplicado`)
 - [ ] F05 Aprovação do gestor: pendência `aprovacao` com o gestor, sensíveis só após aprovar,
       recusa sem erro, sobrevivência ao reinício, `409` na resposta repetida
 - [ ] F06 Desligamento: revogação completa nos quatro sistemas, sem tocar em outras pessoas,
@@ -100,3 +100,6 @@ Divisão final do [PRD](PRD.md), seção 8 (ondas: F01 → F02 → F03 → F04 �
 | 2026-12-06 | Sessões do ADK em SQLite com `ResumabilityConfig` | retomada num processo novo comprovada no protótipo |
 | 2026-12-07 | Trilha numa tabela própria de `var/esteira.db`, alimentada pelo plugin (mensagens e pausas, chaves estáveis) e pelos nós de código; `INSERT OR IGNORE` por chave | o ADK reapresenta eventos ao plugin na retomada; a saída do agente não chega ao plugin (dica do enunciado) |
 | 2026-12-07 | A trilha mascara a chave da API (segredos com 8+ caracteres) e trechos em formato de chave do Google; `pedido_falhou` registra a primeira exceção da esteira na cadeia de causas | nenhuma entrada pode expor a chave; uma chave curta de teste destruiria o texto; a causa útil é a da esteira |
+| 2026-12-07 | Paralelismo por quatro nós `provisionar_*` abertos por rota com tupla e unidos por `JoinNode`; repetição por operação dentro do cliente (8 tentativas, 0,5 s dobrando até 4 s, 10 s por chamada) | o enunciado pede ramos paralelos e junção; repetir o nó inteiro refaria operações concluídas |
+| 2026-12-07 | Chat e nuvem leem antes de cada escrita; chat com `Idempotency-Key` `esteira:<email>:<canal>`; e-mail e GitHub repetem a própria escrita | cada sistema trata repetição de um jeito; nenhuma chamada pode ter efeito `duplicado` |
+| 2026-12-07 | Falha definitiva de um sistema não lança no ramo: o ramo devolve o que criou e o motivo, e `concluir` marca `falhou` | uma exceção cancelaria os ramos irmãos no meio; `acessos.criados` deve listar o que chegou a ser criado |
