@@ -40,3 +40,34 @@ Escrito pelo `unit-test-writer` (modo autônomo), despachado pelo `implement-fea
 | 1 — vermelho (E4) | mesmo comando, com cada expectativa invertida | 12 | 12 falharam, todos em `AssertionError` na asserção (ou `Regex pattern did not match` nos erros esperados) | 0,11 s |
 | 1 — restaurado | mesmo comando, arquivo restaurado da cópia fora do repositório | 12 | 12 passaram | 0,05 s |
 | suíte | `uv run python scripts/run_gate.py unit` | 12 | 12 passaram | 0,06 s (sessão) |
+
+## esteira/modelos.py — `tests/unit/test_modelos.py`
+
+### Comportamentos
+
+| Unidade | Cenário | Dublês | Resultado esperado | Teste |
+|---|---|---|---|---|
+| `RegistroPedido.para_resposta` | registro concluído | nenhum | chaves exatas `pedido_id`, `situacao`, `pendencia`, `pedido`, `acessos` | `test_para_resposta_tem_exatamente_os_cinco_campos_do_contrato` |
+| `RegistroPedido.para_resposta` | registro com pedido e acessos criados | nenhum | JSON igual ao exemplo do contrato (`pendencia` nula, `revogados` vazio) | `test_para_resposta_copia_situacao_pedido_e_acessos_do_registro` |
+| `PedidoEstruturado` | time desconhecido | nenhum | as cinco chaves, `time` com `null` | `test_pedido_estruturado_mantem_as_cinco_chaves_com_null_quando_desconhecidas` |
+| `PendenciaDadoFaltante` | pergunta ao RH | nenhum | só `id`, `tipo` = `dado_faltante`, `mensagem` | `test_pendencia_dado_faltante_tem_so_id_tipo_e_mensagem` |
+| `PendenciaAprovacao` | decisão do gestor | nenhum | `id`, `tipo` = `aprovacao`, `mensagem`, `gestor`, `acessos` | `test_pendencia_aprovacao_traz_o_gestor_e_os_acessos_sensiveis` |
+| `RegistroPedido.pendencia` | dicionário com `tipo` `aprovacao` | nenhum | instância de `PendenciaAprovacao` | `test_registro_reconhece_a_pendencia_de_aprovacao_pelo_campo_tipo` |
+| `RegistroPedido.pendencia` | dicionário com `tipo` `dado_faltante` | nenhum | instância de `PendenciaDadoFaltante` | `test_registro_reconhece_a_pendencia_de_dado_faltante_pelo_campo_tipo` |
+| `RegistroPedido.situacao` | valor fora de `aguardando_resposta`/`concluido`/`falhou` | nenhum | `ValidationError` sobre `situacao` | `test_registro_recusa_situacao_fora_do_contrato` |
+| `RegistroPedido.pendencia` | `tipo` desconhecido | nenhum | `ValidationError` sobre `pendencia` | `test_registro_recusa_pendencia_de_tipo_desconhecido` |
+
+### Notas
+
+- A unidade é lógica pura, sem fronteira: nenhum dublê (I7). Os testes conferem a forma que o
+  contrato da API define (seção "Contrato da API" do enunciado e MOD-01), não o pydantic (F4).
+- Valores esperados escritos como literais, do contrato e do exemplo do enunciado (V5).
+
+### Execução
+
+| Lote | Comando | Executados | Resultado | Tempo |
+|---|---|---|---|---|
+| 2 (9 testes) | `uv run python -m pytest tests/unit/test_modelos.py -q --import-mode=importlib -o asyncio_mode=auto -o pythonpath=. -p no:cacheprovider` | 9 | 9 passaram | 0,20 s |
+| 2 — vermelho (E4) | mesmo comando, com cada expectativa invertida | 9 | 9 falharam, todos na asserção (`AssertionError` ou `Regex pattern did not match`) | 0,46 s |
+| 2 — restaurado | mesmo comando, arquivo restaurado da cópia fora do repositório | 9 | 9 passaram | 0,20 s |
+| suíte | `uv run python scripts/run_gate.py unit` | 21 | 21 passaram | — |

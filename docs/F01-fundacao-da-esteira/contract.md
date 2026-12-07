@@ -126,7 +126,7 @@ e trata um segredo (a carga de `GOOGLE_API_KEY` do `.env`).
 | Superfície / comportamento | Suíte |
 |---|---|
 | `CFG-01` | unit |
-| `ARM-01` | unit |
+| `ARM-01` | integration (SQLite real numa pasta temporária: banco é fronteira, PY-5 proíbe `tmp_path` na unidade) |
 | `MOD-01` | unit |
 | `API-01` | integration |
 | `RUN-01` | runtime-only |

@@ -171,7 +171,7 @@ CREATE TABLE IF NOT EXISTS pedidos (
 | Arquivo | Tipo | Alvo | Meta |
 |---|---|---|---|
 | `tests/unit/test_config.py` | unit | `esteira/config.py` | padrões, leitura das variáveis, falta de chave |
-| `tests/unit/test_armazenamento.py` | unit | `esteira/armazenamento.py` | gravar, ler, atualizar, reabrir |
+| `tests/integration/test_armazenamento.py` | integration | `esteira/armazenamento.py` | gravar, ler, atualizar, reabrir (SQLite real em pasta temporária; o banco é fronteira) |
 | `tests/unit/test_modelos.py` | unit | `esteira/modelos.py` | forma do JSON de resposta |
 | `tests/integration/test_api_fundacao.py` | integration | `esteira/api.py` | rota, erros, reinício |
 

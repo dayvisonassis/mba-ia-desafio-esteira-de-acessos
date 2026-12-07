@@ -1,0 +1,94 @@
+"""Contrato da API da esteira: o objeto de cinco campos que as três rotas de pedido devolvem.
+
+`PedidoResposta` é o JSON do contrato (`pedido_id`, `situacao`, `pendencia`, `pedido`,
+`acessos`). `RegistroPedido` é a forma guardada no banco, com o texto original e os horários.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field
+
+Situacao = Literal["aguardando_resposta", "concluido", "falhou"]
+TipoPedido = Literal["admissao", "desligamento"]
+
+
+class PedidoEstruturado(BaseModel):
+    """O pedido como a esteira o entendeu. Chave desconhecida ou que não se aplica vem `null`."""
+
+    tipo: TipoPedido | None = None
+    pessoa: str | None = None
+    time: str | None = None
+    cargo: str | None = None
+    nivel: str | None = None
+
+
+class Gestor(BaseModel):
+    """O gestor de um time, como o diretório o descreve."""
+
+    id: str
+    nome: str
+    email: str
+
+
+class PendenciaDadoFaltante(BaseModel):
+    """Pergunta ao RH sobre um dado que falta ou não existe no diretório."""
+
+    id: str
+    tipo: Literal["dado_faltante"] = "dado_faltante"
+    mensagem: str
+
+
+class PendenciaAprovacao(BaseModel):
+    """Pedido de decisão ao gestor sobre os acessos sensíveis."""
+
+    id: str
+    tipo: Literal["aprovacao"] = "aprovacao"
+    mensagem: str
+    gestor: Gestor
+    acessos: list[str]
+
+
+Pendencia = Annotated[PendenciaDadoFaltante | PendenciaAprovacao, Field(discriminator="tipo")]
+
+
+class Acessos(BaseModel):
+    """Acessos criados e revogados pelo pedido, como `"<sistema>:<recurso>"`."""
+
+    criados: list[str] = Field(default_factory=list)
+    revogados: list[str] = Field(default_factory=list)
+
+
+class PedidoResposta(BaseModel):
+    """O objeto que as três rotas de pedido devolvem (abrir, responder e consultar)."""
+
+    pedido_id: str
+    situacao: Situacao
+    pendencia: Pendencia | None
+    pedido: PedidoEstruturado
+    acessos: Acessos
+
+
+class RegistroPedido(BaseModel):
+    """Um pedido como fica guardado no banco."""
+
+    id: str
+    criado_em: str
+    atualizado_em: str
+    texto: str
+    situacao: Situacao
+    pedido: PedidoEstruturado = Field(default_factory=PedidoEstruturado)
+    pendencia: Pendencia | None = None
+    criados: list[str] = Field(default_factory=list)
+    revogados: list[str] = Field(default_factory=list)
+
+    def para_resposta(self) -> PedidoResposta:
+        """Monta o objeto de cinco campos do contrato da API."""
+        return PedidoResposta(
+            pedido_id=self.id,
+            situacao=self.situacao,
+            pendencia=self.pendencia,
+            pedido=self.pedido,
+            acessos=Acessos(criados=list(self.criados), revogados=list(self.revogados)),
+        )
