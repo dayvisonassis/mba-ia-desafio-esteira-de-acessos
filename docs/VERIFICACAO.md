@@ -11,8 +11,10 @@ e confere os 12 passos do fluxo do avaliador, passou em **clone limpo** do fork,
 |---|---|---|---|
 | Windows 11 | `bbce239` | 75 s | 12 passos ok; Ctrl+C normal no passo 7; sem 429; nenhuma chave no log |
 | Linux (WSL, Ubuntu 22.04, Python 3.12.16) | `bbce239` | 46 s | 12 passos ok; SIGINT normal no passo 7; sem 429; nenhuma chave no log |
+| Windows 11, depois das correções da revisão final | `b88349a` | 78 s | 12 passos ok |
+| Linux (WSL), depois das correções da revisão final | `b88349a` | 49 s | 12 passos ok |
 
-Os testes automatizados (`tests/`, 129 de unidade e 85 de integração, sem chamar o Gemini) e os 10 gates
+Os testes automatizados (`tests/`, 142 de unidade e 88 de integração, sem chamar o Gemini) e os 10 gates
 de `scripts/run_gate.py` ([GATES.md](../GATES.md)) estão verdes. Cada feature foi avaliada pelo
 `evaluator` contra o seu contrato, com uma passada própria no modelo real ([progress.json](progress.json)).
 
@@ -94,3 +96,14 @@ de `scripts/run_gate.py` ([GATES.md](../GATES.md)) estão verdes. Cada feature f
 |---|---|
 | Fork público com tudo na `main` | a entrega está na branch `desenvolvimento`; o PR `desenvolvimento` → `main` aguarda a aprovação do usuário |
 | `README.md` na raiz, substituindo o enunciado | feito; o enunciado está preservado em `docs/ENUNCIADO.md` |
+
+## Revisão final
+
+A branch inteira foi revisada contra o enunciado por um subagente Opus 5.5 (regra do projeto). Ele
+confirmou os 27 critérios e os 12 passos no código e apontou 2 achados Important e 7 Minor. Foram
+corrigidos: a precedência do termo citado pelo RH sobre o id do modelo no time e no nível (um "chute" do
+modelo vira pergunta), a repetição de erro 5xx do Gemini (nunca do 429), a revogação e o provisionamento
+que continuam depois de uma falha, a trava por pedido nas respostas, o `.env` e a pasta de dados a partir
+da raiz, a trilha das rodadas incompletas e dois ajustes no README. Um achado foi recusado com motivo
+(homônimo com o e-mail de alguém ativo: fora de escopo). A revisão das correções, também por Opus 5.5,
+confirmou cada uma, e o roteiro dos 12 passos passou de novo nos dois sistemas.

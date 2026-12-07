@@ -7,9 +7,9 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Estado atual
 
-- **Etapa:** Fase 5 — critérios conferidos (docs/VERIFICACAO.md); revisão final por subagente Opus 5.5 em andamento.
-- **Próximo passo:** corrigir o que a revisão apontar, revalidar (gates e roteiro em clone limpo), PR `desenvolvimento` → `main` e relatório final.
-- **Atualizado em:** 2026-12-07 04:07 (-03:00).
+- **Etapa:** Fase 5 — revisão final por Opus 5.5 concluída, correções aplicadas e revalidadas (gates 10/10; 12 passos em clone limpo no Windows e no WSL).
+- **Próximo passo:** PR `desenvolvimento` → `main` no fork, relatório final e limpeza da retomada.
+- **Atualizado em:** 2026-12-07 07:49 (-03:00).
 
 ## Fase 0 — Preparação
 
@@ -84,7 +84,8 @@ Divisão final do [PRD](PRD.md), seção 8 (ondas: F01 → F02 → F03 → F04 �
 - [x] O mesmo fluxo num clone limpo no Linux (WSL), porque o avaliador pode não usar Windows — Ubuntu
       22.04, 46 s
 - [x] Conferência de todos os critérios de aceite, item a item — [VERIFICACAO.md](VERIFICACAO.md)
-- [ ] Revisão por subagente Opus 5.5 e correção do que ele apontar
+- [x] Revisão por subagente Opus 5.5 e correção do que ele apontar — 2 Important e 7 Minor; 8 corrigidos
+      e reverificados por outra revisão Opus 5.5, 1 recusado com motivo
 - [ ] Push e PR `desenvolvimento` → `main` no fork
 - [ ] Relatório final
 - [ ] Limpeza: cancelar os agendamentos de retomada
@@ -113,3 +114,6 @@ Divisão final do [PRD](PRD.md), seção 8 (ondas: F01 → F02 → F03 → F04 �
 | 2026-12-07 | Desligamento em quatro ramos paralelos de revogação, só pelo e-mail conferido: e-mail `DELETE` (404 conta), GitHub e chat lendo os times e canais da política, nuvem lendo as atribuições da pessoa e apagando por id; 15 tentativas | "insistir até concluir"; "ninguém mais é afetado"; GitHub e chat não listam os acessos de uma pessoa |
 | 2026-12-07 | Roteiro `scripts/validar_fluxo.py`: o avaliador sobe os serviços da Nimbus; o roteiro controla só a API, parando com Ctrl+C real (SIGINT no Linux, Ctrl+Break no Windows, que o uvicorn trata como Ctrl+C) | o passo 7 exige parar e subir a API com o mesmo comando |
 | 2026-12-07 | F07 fica PENDING até o merge do PR (critério F07-C07, tudo na `main`) | o merge é decisão do usuário; todos os outros critérios da F07 foram verificados |
+| 2026-12-07 | Revisão final: o termo citado pelo RH tem precedência sobre o id do modelo no time e no nível; um id incoerente vira pergunta | o modelo não pode "chutar" um time ou nível que decide acesso (critério do passo 4) |
+| 2026-12-07 | O agente leitor repete erro 5xx do Gemini (até 3 tentativas), nunca o 429 | um soluço do provedor não pode matar um pedido; cota esgotada é ambiente |
+| 2026-12-07 | Recusado: conferir homônimo com e-mail de colaborador ativo | "admitir quem já está ativo" está fora de escopo e a regra do e-mail é fixa; perguntar ao RH seria um beco sem saída |
