@@ -112,8 +112,8 @@ def _porta_aberta(url: str) -> bool:
 
 def gate_integration() -> int:
     servicos = {
-        "nimbus-sistemas": os.environ.get("NIMBUS_SISTEMAS_URL", "http://localhost:8100"),
-        "nimbus-diretorio": os.environ.get("NIMBUS_DIRETORIO_URL", "http://localhost:8765/mcp"),
+        "nimbus-sistemas": os.environ.get("NIMBUS_SISTEMAS_URL", "http://127.0.0.1:8100"),
+        "nimbus-diretorio": os.environ.get("NIMBUS_DIRETORIO_URL", "http://127.0.0.1:8765/mcp"),
     }
     fora = [f"{nome} ({url})" for nome, url in servicos.items() if not _porta_aberta(url)]
     if fora:

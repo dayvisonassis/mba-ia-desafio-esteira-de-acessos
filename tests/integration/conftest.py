@@ -36,8 +36,8 @@ from esteira.api import criar_app
 from esteira.armazenamento import Armazenamento
 from esteira.config import Configuracao
 
-URL_SISTEMAS = os.environ.get("NIMBUS_SISTEMAS_URL", "http://localhost:8100")
-URL_DIRETORIO = os.environ.get("NIMBUS_DIRETORIO_URL", "http://localhost:8765/mcp")
+URL_SISTEMAS = os.environ.get("NIMBUS_SISTEMAS_URL", "http://127.0.0.1:8100")
+URL_DIRETORIO = os.environ.get("NIMBUS_DIRETORIO_URL", "http://127.0.0.1:8765/mcp")
 SISTEMAS = ("email", "github", "chat", "nuvem")
 
 

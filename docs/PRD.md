@@ -212,8 +212,9 @@ partir de logs soltos.
   não existe. Decisão: corpo do 404 `{"erro": "pedido não encontrado"}`. `[source: Contrato da API]`
 - Nenhuma chave de API versionada: o `.env` fica fora do Git e o `.env.example` é versionado com os
   nomes das variáveis e sem nenhum segredo. Decisão: variáveis `GOOGLE_API_KEY` (vazia no exemplo),
-  `GEMINI_MODELO`, `NIMBUS_SISTEMAS_URL` (`http://localhost:8100`) e `NIMBUS_DIRETORIO_URL`
-  (`http://localhost:8765/mcp`). `[source: Tecnologias obrigatórias e restrições]`
+  `GEMINI_MODELO`, `NIMBUS_SISTEMAS_URL` (`http://127.0.0.1:8100`) e `NIMBUS_DIRETORIO_URL`
+  (`http://127.0.0.1:8765/mcp`) — o mesmo host de `localhost`, sem a espera de ~1 s do IPv6 que o
+  Windows tem a cada conexão (medido: 1,35 s contra 0,04 s por consulta ao MCP). `[source: Tecnologias obrigatórias e restrições]`
 - Decisão: persistência em SQLite dentro de `var/` (já ignorada pelo Git): `var/esteira.db` para os
   pedidos, pendências, acessos e trilha, e `var/adk-sessoes.db` para as sessões do ADK. Os bancos são
   criados na primeira subida e reabertos nas seguintes.

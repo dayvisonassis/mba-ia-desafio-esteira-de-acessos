@@ -14,8 +14,10 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 MODELO_PADRAO = "gemini-3.1-flash-lite"
-URL_SISTEMAS_PADRAO = "http://localhost:8100"
-URL_DIRETORIO_PADRAO = "http://localhost:8765/mcp"
+# 127.0.0.1, e não "localhost": os serviços da Nimbus escutam só no IPv4, e no Windows cada conexão
+# a "localhost" espera ~1 s pela recusa do IPv6 (::1) antes de tentar o IPv4.
+URL_SISTEMAS_PADRAO = "http://127.0.0.1:8100"
+URL_DIRETORIO_PADRAO = "http://127.0.0.1:8765/mcp"
 DIR_DADOS_PADRAO = "var"
 HOST = "127.0.0.1"
 PORTA = 8000

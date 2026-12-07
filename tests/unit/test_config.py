@@ -45,8 +45,8 @@ def test_carregar_configuracao_aplica_os_padroes_quando_so_a_chave_existe(
     assert resultado == Configuracao(
         chave_api="chave-de-teste",
         modelo="gemini-3.1-flash-lite",
-        url_sistemas="http://localhost:8100",
-        url_diretorio="http://localhost:8765/mcp",
+        url_sistemas="http://127.0.0.1:8100",
+        url_diretorio="http://127.0.0.1:8765/mcp",
         dir_dados=Path("var"),
         host="127.0.0.1",
         porta=8000,

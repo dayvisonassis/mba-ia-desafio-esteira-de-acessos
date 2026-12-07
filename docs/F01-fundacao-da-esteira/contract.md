@@ -56,8 +56,9 @@ e trata um segredo (a carga de `GOOGLE_API_KEY` do `.env`).
 ### Surface: `CFG-01` — `esteira/config.py`
 - Estado inicial: ambiente sem as variáveis da esteira, sem `.env` na pasta de teste.
 - Comportamentos:
-  - [ ] só `GOOGLE_API_KEY` definida → modelo `gemini-3.1-flash-lite`, `http://localhost:8100`,
-        `http://localhost:8765/mcp`, pasta `var`, `127.0.0.1:8000`
+  - [ ] só `GOOGLE_API_KEY` definida → modelo `gemini-3.1-flash-lite`, `http://127.0.0.1:8100`,
+        `http://127.0.0.1:8765/mcp`, pasta `var`, `127.0.0.1:8000` (desvio registrado na F02: 127.0.0.1
+        em vez de localhost, pela espera do IPv6 no Windows)
   - [ ] cada variável definida sobrescreve o padrão correspondente
   - [ ] `GOOGLE_API_KEY` ausente ou vazia → `ConfiguracaoInvalida` com mensagem que cita
         `GOOGLE_API_KEY` e o README

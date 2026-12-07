@@ -8,7 +8,7 @@ Escrito pelo `unit-test-writer` (modo autônomo), despachado pelo `implement-fea
 
 | Unidade | Cenário | Dublês | Resultado esperado | Teste |
 |---|---|---|---|---|
-| `carregar_configuracao` | só `GOOGLE_API_KEY` definida | nenhum (ambiente por `monkeypatch`) | `Configuracao` com `gemini-3.1-flash-lite`, `http://localhost:8100`, `http://localhost:8765/mcp`, `Path("var")`, `127.0.0.1`, `8000` | `test_carregar_configuracao_aplica_os_padroes_quando_so_a_chave_existe` |
+| `carregar_configuracao` | só `GOOGLE_API_KEY` definida | nenhum (ambiente por `monkeypatch`) | `Configuracao` com `gemini-3.1-flash-lite`, `http://127.0.0.1:8100`, `http://127.0.0.1:8765/mcp`, `Path("var")`, `127.0.0.1`, `8000` | `test_carregar_configuracao_aplica_os_padroes_quando_so_a_chave_existe` |
 | `carregar_configuracao` | todas as variáveis definidas | ambiente | modelo, URLs e pasta com os valores das variáveis | `test_carregar_configuracao_usa_cada_variavel_definida` |
 | `carregar_configuracao` | variável opcional vazia ou só espaços | ambiente | volta ao padrão | `test_carregar_configuracao_volta_ao_padrao_quando_a_variavel_esta_vazia` |
 | `carregar_configuracao` | chave com espaços em volta | ambiente | chave sem os espaços | `test_carregar_configuracao_remove_espacos_em_volta_da_chave` |
