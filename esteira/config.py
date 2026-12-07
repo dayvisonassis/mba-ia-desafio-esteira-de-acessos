@@ -1,0 +1,71 @@
+"""Configuração da esteira.
+
+Único módulo da solução que lê variáveis de ambiente (gate `fronteiras`, regra F3). Carrega o
+`.env` da pasta atual sem sobrescrever o que já está no ambiente, aplica os padrões e recusa a
+ausência da chave do Google AI Studio.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+MODELO_PADRAO = "gemini-3.1-flash-lite"
+URL_SISTEMAS_PADRAO = "http://localhost:8100"
+URL_DIRETORIO_PADRAO = "http://localhost:8765/mcp"
+DIR_DADOS_PADRAO = "var"
+HOST = "127.0.0.1"
+PORTA = 8000
+MENSAGEM_SEM_CHAVE = "Defina GOOGLE_API_KEY no arquivo .env (veja o README, seção Como rodar)"
+
+
+class ConfiguracaoInvalida(Exception):
+    """A configuração não permite subir a esteira."""
+
+
+@dataclass(frozen=True)
+class Configuracao:
+    """Parâmetros da esteira. A chave nunca aparece na representação do objeto."""
+
+    chave_api: str = field(repr=False)
+    modelo: str = MODELO_PADRAO
+    url_sistemas: str = URL_SISTEMAS_PADRAO
+    url_diretorio: str = URL_DIRETORIO_PADRAO
+    dir_dados: Path = Path(DIR_DADOS_PADRAO)
+    host: str = HOST
+    porta: int = PORTA
+
+    @property
+    def caminho_banco(self) -> Path:
+        """Banco dos pedidos e da trilha."""
+        return self.dir_dados / "esteira.db"
+
+    @property
+    def caminho_sessoes(self) -> Path:
+        """Banco das sessões do ADK (criado pela leitura do pedido)."""
+        return self.dir_dados / "adk-sessoes.db"
+
+
+def carregar_configuracao(arquivo_env: Path | None = Path(".env")) -> Configuracao:
+    """Lê o `.env` (quando existe) e as variáveis de ambiente e monta a configuração.
+
+    Variáveis vazias valem como ausentes e caem no padrão. Sem `GOOGLE_API_KEY`, lança
+    `ConfiguracaoInvalida` com a mensagem que diz como corrigir.
+    """
+    if arquivo_env is not None and arquivo_env.is_file():
+        load_dotenv(arquivo_env, override=False)
+
+    chave = os.getenv("GOOGLE_API_KEY", "").strip()
+    if not chave:
+        raise ConfiguracaoInvalida(MENSAGEM_SEM_CHAVE)
+
+    return Configuracao(
+        chave_api=chave,
+        modelo=os.getenv("GEMINI_MODELO", "").strip() or MODELO_PADRAO,
+        url_sistemas=os.getenv("NIMBUS_SISTEMAS_URL", "").strip() or URL_SISTEMAS_PADRAO,
+        url_diretorio=os.getenv("NIMBUS_DIRETORIO_URL", "").strip() or URL_DIRETORIO_PADRAO,
+        dir_dados=Path(os.getenv("ESTEIRA_DIR_DADOS", "").strip() or DIR_DADOS_PADRAO),
+    )
