@@ -7,9 +7,9 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Estado atual
 
-- **Etapa:** Fase 4 — F01 a F04 CLEAN.
-- **Próximo passo:** F05 Aprovação do gestor — `spec-writer` → `implement-feature` → `evaluator`.
-- **Atualizado em:** 2026-12-07 03:12 (-03:00).
+- **Etapa:** Fase 4 — F01 a F05 CLEAN.
+- **Próximo passo:** F06 Desligamento — `spec-writer` → `implement-feature` → `evaluator`.
+- **Atualizado em:** 2026-12-07 03:25 (-03:00).
 
 ## Fase 0 — Preparação
 
@@ -67,8 +67,9 @@ Divisão final do [PRD](PRD.md), seção 8 (ondas: F01 → F02 → F03 → F04 �
 - [x] F04 Política e provisionamento: acessos calculados em código, quatro sistemas em paralelo,
       idempotência por sistema e repetição diante de falhas — **CLEAN** (171 testes; modelo real:
       passos 2, 4 e 8 com verificadores 0, sobreposição entre os 4 sistemas, nenhum `duplicado`)
-- [ ] F05 Aprovação do gestor: pendência `aprovacao` com o gestor, sensíveis só após aprovar,
-      recusa sem erro, sobrevivência ao reinício, `409` na resposta repetida
+- [x] F05 Aprovação do gestor: pendência `aprovacao` com o gestor, sensíveis só após aprovar,
+      recusa sem erro, sobrevivência ao reinício, `409` na resposta repetida — **CLEAN** (193 testes;
+      modelo real com reinício real: passos 5, 6, 7 e 11)
 - [ ] F06 Desligamento: revogação completa nos quatro sistemas, sem tocar em outras pessoas,
       insistindo diante de falhas
 - [ ] F07 Entrega: `README.md` (Arquitetura, Garantias, Como rodar) e o fluxo completo do avaliador
@@ -103,3 +104,5 @@ Divisão final do [PRD](PRD.md), seção 8 (ondas: F01 → F02 → F03 → F04 �
 | 2026-12-07 | Paralelismo por quatro nós `provisionar_*` abertos por rota com tupla e unidos por `JoinNode`; repetição por operação dentro do cliente (8 tentativas, 0,5 s dobrando até 4 s, 10 s por chamada) | o enunciado pede ramos paralelos e junção; repetir o nó inteiro refaria operações concluídas |
 | 2026-12-07 | Chat e nuvem leem antes de cada escrita; chat com `Idempotency-Key` `esteira:<email>:<canal>`; e-mail e GitHub repetem a própria escrita | cada sistema trata repetição de um jeito; nenhuma chamada pode ter efeito `duplicado` |
 | 2026-12-07 | Falha definitiva de um sistema não lança no ramo: o ramo devolve o que criou e o motivo, e `concluir` marca `falhou` | uma exceção cancelaria os ramos irmãos no meio; `acessos.criados` deve listar o que chegou a ser criado |
+| 2026-12-07 | Aprovação como quinto ramo paralelo (`aprovar_sensiveis`, `rerun_on_resume`), com o id da pausa gerado em `calcular_acessos` | só o ramo pausa e os comuns são criados durante a espera; o id precisa ser o mesmo quando o ramo roda de novo na retomada |
+| 2026-12-07 | `acessos.criados` mostra, durante a espera, os comuns já criados (cada ramo grava `criados_<sistema>` no estado) | os acessos já existem nos sistemas; a resposta diz o que o pedido criou |
