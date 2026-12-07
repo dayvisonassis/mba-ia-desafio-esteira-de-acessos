@@ -30,6 +30,13 @@
       "lastEvaluationReport": null,
       "baseRef": "287dd27a4ba4992b2bfafa406e50ff323c6b619f",
       "updatedAt": "2026-12-07T03:12:06-03:00"
+    },
+    "F05": {
+      "state": "PENDING_EVALUATION",
+      "attempt": 0,
+      "lastEvaluationReport": null,
+      "baseRef": "935ed61c779c572f9d69c528bde431a6442ed23b",
+      "updatedAt": "2026-12-07T03:22:18-03:00"
     }
   }
 }
