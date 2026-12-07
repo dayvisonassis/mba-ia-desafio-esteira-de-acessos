@@ -7,9 +7,9 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Estado atual
 
-- **Etapa:** Fase 0 — preparação.
-- **Próximo passo:** pesquisa do ADK 2.x (Fase 1).
-- **Atualizado em:** 2026-12-06 22:20 (-03:00).
+- **Etapa:** Fase 1 concluída (pesquisa do ADK).
+- **Próximo passo:** Fase 2 — PRD com o `prd-writer` no modo de fonte normativa.
+- **Atualizado em:** 2026-12-06 22:35 (-03:00).
 
 ## Fase 0 — Preparação
 
@@ -25,14 +25,17 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Fase 1 — Pesquisa técnica do ADK 2.x
 
-- [ ] Escolher e fixar a versão exata do `google-adk` (série 2, ≥ 2.2.0)
-- [ ] Ler no código-fonte e na documentação: workflow em grafo, nós de código, ramos paralelos e
+- [x] Escolher e fixar a versão exata do `google-adk` (série 2, ≥ 2.2.0): **2.15.1**
+- [x] Ler no código-fonte e na documentação: workflow em grafo, nós de código, ramos paralelos e
       junção, `RequestInput` e retomada fora do `adk web`, plugins e callbacks, `Runner`/`App`,
-      sessões persistentes, `McpToolset` com HTTP, `output_schema`
-- [ ] Protótipo mínimo: pausa por `RequestInput`, reinício do processo, retomada pela API
-- [ ] Agente com MCP nos modelos candidatos: latência, acerto de cargo e nível, resposta vazia
-      depois de ferramenta; escolha do modelo de desenvolvimento e do de validação
-- [ ] Notas em `docs/pesquisa-adk.md`
+      sessões persistentes, cliente MCP com HTTP, `output_schema`
+- [x] Protótipo: ramos paralelos com intervalos sobrepostos no registro da Nimbus, pausa só do ramo
+      de aprovação, retomada num processo novo com a sessão em SQLite
+- [x] Protótipo: laço de dado faltante (pergunta → "Jurídico" → nova pergunta → "Dados") em três
+      processos, `RetryConfig` e plugin
+- [x] Agente nos modelos candidatos: 9/9 nos dois "flash-lite"; padrão `gemini-3.1-flash-lite`
+      (mais barato), desenvolvimento com `gemini-3.5-flash-lite`
+- [x] Notas em [pesquisa-adk.md](pesquisa-adk.md)
 
 ## Fase 2 — PRD
 
@@ -83,3 +86,9 @@ A lista final sai do PRD; esta é a divisão prevista.
 | 2026-12-06 | Artefatos do processo versionados; skills e `CLAUDE.md` só locais | decisão do usuário |
 | 2026-12-06 | Modelos Gemini da linha 3.x | os modelos 2.5 respondem 404 para contas novas |
 | 2026-12-06 | Validação final também no Linux (WSL) | o avaliador pode rodar fora do Windows; o usuário liberou WSL e Docker |
+| 2026-12-06 | Modelo Gemini: o mais barato que cumpra o fluxo do avaliador (candidatos "flash-lite" 3.x) | pedido do usuário |
+| 2026-12-06 | Navegador, se necessário: Chromium sem interface, nunca o plugin claude-in-chrome | pedido do usuário; o plugin pede permissões |
+| 2026-12-06 | `google-adk==2.15.1` | versão de correção madura; a 2.16.0 tinha 3 dias; detalhes em pesquisa-adk.md |
+| 2026-12-06 | Padrão `gemini-3.1-flash-lite`; desenvolvimento com `gemini-3.5-flash-lite` | mais barato que cumpre a tarefa (9/9); preserva a cota do modelo da entrega |
+| 2026-12-06 | Diretório consultado por código via MCP; o agente só interpreta o texto, com os ids válidos na instrução | evita a resposta vazia de modelo pequeno depois de ferramenta; o enunciado permite conferência por código |
+| 2026-12-06 | Sessões do ADK em SQLite com `ResumabilityConfig` | retomada num processo novo comprovada no protótipo |
