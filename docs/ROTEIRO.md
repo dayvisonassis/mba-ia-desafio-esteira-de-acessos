@@ -7,9 +7,9 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Estado atual
 
-- **Etapa:** Fase 2 concluída (PRD).
-- **Próximo passo:** Fase 3 — gates de qualidade com o `gate-builder`.
-- **Atualizado em:** 2026-12-06 22:55 (-03:00).
+- **Etapa:** Fase 3 concluída (gates). `segredos` e `adk-fixado` reprovam até a F01.
+- **Próximo passo:** F01 — `spec-writer` → `implement-feature` → `evaluator`.
+- **Atualizado em:** 2026-12-06 23:40 (-03:00).
 
 ## Fase 0 — Preparação
 
@@ -44,11 +44,13 @@ Checklist do trabalho, atualizado a cada etapa concluída (commit e push na bran
 
 ## Fase 3 — Gates de qualidade
 
-- [ ] `gate-builder` → `GATES.md` e `scripts/run_gate.py`
-- [ ] Gates de conformidade do passo 12: pastas protegidas idênticas à base, nenhum `import nimbus`,
-      nenhuma leitura de `dados/diretorio.json`, ADK fixado, nenhuma chave versionada e
-      `.env.example` completo, README com as seções e referências que existem
-- [ ] Lint (`ruff`) e testes próprios (`pytest`, fora de `testes/`)
+- [x] `gate-builder` → [GATES.md](../GATES.md) e `scripts/run_gate.py` (10 gates)
+- [x] Gates de conformidade do passo 12: `protegidos`, `segredos`, `adk-fixado`, `lock`,
+      `fronteiras`, `readme` — 37 sondas de violação plantada numa cópia descartável, todas como
+      esperado
+- [x] `lint` (ruff), `typecheck` (mypy), `unit` e `integration` (pytest em `tests/`, fora de
+      `testes/`), com o harness: sem rede na unidade, sem Gemini na integração, sistemas resetados
+- [x] Regras de teste do projeto em [regras-de-teste.md](regras-de-teste.md)
 
 ## Fase 4 — Features
 
